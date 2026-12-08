@@ -99,6 +99,7 @@ class Juego:
         self.fps = 60.0
         self.bestia_t = 0.0
         self.tarjeta = None
+        self.pausa = False
         self._paso = 0              # para sonar un paso cada vez que el pie toca el suelo
         self._en_aire = False
         self._final_i = 0           # líneas del final ya narradas
@@ -159,6 +160,7 @@ class Juego:
         self.camaras.modo = TERCERA
         self.camaras.orbital.objetivo[:] = [jugador.x, jugador.y + 1.2, jugador.z]
         self.estado = 'jugando'
+        self.pausa = False
         self.bestia_t = 0.0
         self._final_i = self._final_ef = 0
         if not (self.captura or self.args.get('bot')):
@@ -166,7 +168,7 @@ class Juego:
         self._capturar_raton()
 
     def _capturar_raton(self):
-        capturar = self.estado == 'jugando' and self.camaras.necesita_raton_capturado() \
+        capturar = self.estado == 'jugando' and not self.pausa and self.camaras.necesita_raton_capturado() \
             and self.partida and self.partida.fase == 'jugando' and not self.partida.intro and not self.captura
         pygame.event.set_grab(bool(capturar))
         pygame.mouse.set_visible(not capturar)
@@ -237,7 +239,7 @@ class Juego:
             elif e.type == pygame.MOUSEBUTTONUP and e.button == 3:
                 self.arrastrando = False
             elif e.type == pygame.MOUSEMOTION:
-                if self.estado == 'jugando' and self.camaras.necesita_raton_capturado() and p.fase == 'jugando' \
+                if self.estado == 'jugando' and not self.pausa and self.camaras.necesita_raton_capturado() and p.fase == 'jugando' \
                         and not p.intro:
                     self.camaras.mirar(*e.rel)
                 elif self.arrastrando:
@@ -250,7 +252,19 @@ class Juego:
         if k == pygame.K_ESCAPE:
             if self.estado == 'menu':
                 self.corriendo = False
+            elif p.fase == 'jugando':
+                self.pausa = not self.pausa
+                audio.efecto('clic')
+                self._capturar_raton()
             else:
+                self.estado = 'menu'
+                audio.callar_narrador()
+                audio.efecto('clic')
+                self._capturar_raton()
+            return
+        if self.pausa and self.estado == 'jugando':
+            if k == pygame.K_m:
+                self.pausa = False
                 self.estado = 'menu'
                 audio.callar_narrador()
                 audio.efecto('clic')
@@ -268,11 +282,13 @@ class Juego:
                         2.5, (0.85, 0.95, 1.0))
             return
         if self.estado == 'menu':
-            if k in (pygame.K_F5, pygame.K_F6, pygame.K_F11, pygame.K_1, pygame.K_KP1, pygame.K_2, pygame.K_KP2):
+            if k in (pygame.K_F4, pygame.K_F5, pygame.K_F6, pygame.K_F11, pygame.K_1, pygame.K_KP1, pygame.K_2, pygame.K_KP2):
                 audio.efecto('clic')
             if k == pygame.K_F5:
                 A.siguiente_calidad()
                 self.mundo.aplicar_calidad()
+            elif k == pygame.K_F4:
+                A.siguiente_dificultad()
             elif k == pygame.K_F6:
                 A.siguiente_resolucion()
             elif k == pygame.K_F11:
@@ -323,6 +339,8 @@ class Juego:
             p.comprar_botas()
 
     def _actualizar(self, dt):
+        if self.pausa and self.estado == 'jugando':
+            return
         self.tiempo += dt
         if self.estado == 'menu':
             c = self.camaras.orbital
@@ -389,6 +407,9 @@ class Juego:
     def _sonidos(self, dt):
         """Qué música, ambiente y sonidos continuos tocan en este cuadro (ver aldea/audio.py)."""
         p = self.partida
+        if self.pausa and self.estado == 'jugando':
+            audio.actualizar(dt)
+            return
         if self.estado == 'menu' or p is None:
             audio.musica('menu')
             audio.actualizar(dt)
@@ -606,6 +627,8 @@ class Juego:
                 ui.hud(p, self.camaras, self.fps)
                 ui.transicion(p)
                 ui.subtitulos(p)
+                if self.pausa:
+                    ui.pausa(self.tiempo)
             else:
                 ui.final(p)
         ui.fin()

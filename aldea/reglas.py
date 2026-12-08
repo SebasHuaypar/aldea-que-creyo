@@ -27,6 +27,21 @@ PLAZA_SPOTS = [(0, 3.5), (4.5, 5), (-4.5, 5), (7, -2), (-7, -2), (0, -9), (3.5, 
                (2, -23), (-14, 5), (-11.5, 8), (11.5, 7), (8, 11), (-8, 11), (0, 13)]
 RONDAS = 3
 DEUDA = 280
+# Dificultad (F4 en el menú). La deuda no cambia: la dice el narrador. Cambian los insumos, el precio de los amuletos,
+# lo rápido que actúa la IA rival y lo paciente que hay que ser al analizar una pista.
+DIFICULTADES = {
+    "facil":   dict(nombre="Fácil",   troncos=9, barro=5, huesos=5, precio=1.25, ia_analisis=9.0, ia_espera=1.35,
+                    ia_pistas=(7.0, 12.0), analisis=6.0),
+    "normal":  dict(nombre="Normal",  troncos=7, barro=4, huesos=4, precio=1.0, ia_analisis=7.0, ia_espera=1.0,
+                    ia_pistas=(5.0, 9.0), analisis=8.0),
+    "dificil": dict(nombre="Difícil", troncos=5, barro=3, huesos=3, precio=0.85, ia_analisis=5.5, ia_espera=0.75,
+                    ia_pistas=(3.5, 6.0), analisis=10.0),
+}
+
+
+def dif():
+    from .ajustes import A
+    return DIFICULTADES[A.dificultad]
 VISION = 5.0
 ALCANCE = 2.6
 
@@ -224,7 +239,8 @@ class Partida:
 
     def _crear_recursos(self):
         """Insumos repartidos al azar por toda la zona, bien separados entre sí (cambian cada partida)."""
-        resto = ["troncos", "huesos", "barro"] * 3
+        d = dif()
+        resto = ["troncos"] * (d["troncos"] - 2) + ["barro"] * (d["barro"] - 2) + ["huesos"] * (d["huesos"] - 2)
         self.rng.shuffle(resto)
         tipos = (["troncos", "barro", "huesos", "barro", "troncos", "huesos"] + resto)[::-1]   # se sacan desde el final
         minimo = 17.0
@@ -306,7 +322,7 @@ class Partida:
         return self.cercano(self.activas(), self.jugador.x, self.jugador.z, ALCANCE)
 
     def precio(self, a):
-        return 18 + 8 * len(self.vistas_de(a)) + (15 if self.colectiva() else 0)
+        return round((18 + 8 * len(self.vistas_de(a)) + (15 if self.colectiva() else 0)) * dif()["precio"])
 
     def interactuar(self):
         """Tecla E. Comerciante: recoger, reforzar pista o vender. Detective: interrogar."""
@@ -609,18 +625,18 @@ class Partida:
                 self.ia_alerta = p
                 self._protagonista("comerciante_alerta", espera=0.0)
             self.ia_analisis += dt
-            p.progreso = min(1.0, self.ia_analisis / 7.0)
-            if self.ia_analisis >= 7.0:
+            p.progreso = min(1.0, self.ia_analisis / dif()["ia_analisis"])
+            if self.ia_analisis >= dif()["ia_analisis"]:
                 self._desmentida(p, "el detective")
                 self.ia_objetivo = None
-                self.ia_espera = max(22.0, 56.0 - 6.0 * self.ronda)
+                self.ia_espera = max(22.0, 56.0 - 6.0 * self.ronda) * dif()["ia_espera"]
 
     def _comerciante_ia(self, dt):
         """El comerciante (IA) va dejando pistas falsas por la aldea."""
         m = self.ia
         self.ia_pistas_t -= dt
         if self.ia_pistas_t <= 0 and len(self.activas()) < 6 and self.fase_dia() == "noche":
-            self.ia_pistas_t = self.rng.uniform(5.0, 9.0)
+            self.ia_pistas_t = self.rng.uniform(*dif()["ia_pistas"])
             tipo = self.rng.choice(TIPOS)
             for _ in range(30):
                 ex, ez = self.rng.choice(self.mundo.entradas)
@@ -657,7 +673,7 @@ class Partida:
         if p is not None and manteniendo_e:
             if self.analizando is not p:
                 self.analizando = p
-            p.progreso += dt / 8.0
+            p.progreso += dt / dif()["analisis"]
             if p.progreso >= 1.0:
                 self._desmentida(p, "tú")
                 self.analizando = None

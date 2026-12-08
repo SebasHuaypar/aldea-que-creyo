@@ -6,7 +6,7 @@ from OpenGL.GL import (
     glVertex2f, glTexCoord2f, glOrtho, glPushMatrix, glPopMatrix, glMatrixMode, glLoadIdentity,
     glEnable, glDisable, glBlendFunc, glGetDoublev, glGetIntegerv,
     GL_TEXTURE_2D, GL_PROJECTION, GL_MODELVIEW, GL_DEPTH_TEST, GL_LIGHTING, GL_FOG, GL_BLEND,
-    GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_QUADS, GL_TRIANGLE_FAN, GL_LINE_LOOP,
+    GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_QUADS, GL_TRIANGLE_FAN, GL_LINE_LOOP, GL_LINES,
     GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER, GL_LINEAR, GL_RGBA, GL_UNSIGNED_BYTE,
     GL_MODELVIEW_MATRIX, GL_PROJECTION_MATRIX, GL_VIEWPORT,
 )
@@ -91,6 +91,39 @@ def circulo(cx, cy, r, color, n=18):
         a = 6.2832 * i / n
         glVertex2f(cx + r * math.cos(a), cy + r * math.sin(a))
     glEnd()
+
+
+def panel(x, y, w, h, acento=(1, 1, 1), alpha=0.66):
+    """Panel oscuro con sombra, borde fino y una franja de color arriba."""
+    rect(x + 2, y + 4, w, h, (0, 0, 0, 0.28))
+    rect(x, y, w, h, (0.04, 0.05, 0.08, alpha))
+    rect(x, y, w, 3, (*acento[:3], 0.95))
+    rect(x, y + h - 1, w, 1, (1, 1, 1, 0.10))
+    rect(x, y + 3, 1, h - 3, (1, 1, 1, 0.08))
+    rect(x + w - 1, y + 3, 1, h - 3, (1, 1, 1, 0.08))
+
+
+def icono_fase(nombre, cx, cy, r, a=1.0):
+    """Icono pequeño de cada fase del día: luna, sol, atardecer, gente en la plaza."""
+    if nombre == "noche":
+        circulo(cx, cy, r, (0.85, 0.9, 1.0, a))
+        circulo(cx + r * 0.55, cy - r * 0.35, r * 0.85, (0.12, 0.14, 0.3, a))
+    elif nombre == "manana":
+        glDisable(GL_TEXTURE_2D)
+        glColor4f(1.0, 0.85, 0.3, a)
+        glBegin(GL_LINES)
+        for k in range(8):
+            ang = k * math.pi / 4
+            glVertex2f(cx + math.cos(ang) * r * 1.15, cy + math.sin(ang) * r * 1.15)
+            glVertex2f(cx + math.cos(ang) * r * 1.7, cy + math.sin(ang) * r * 1.7)
+        glEnd()
+        circulo(cx, cy, r, (1.0, 0.85, 0.3, a))
+    elif nombre == "regreso":
+        circulo(cx, cy, r, (1.0, 0.55, 0.25, a))
+        rect(cx - r * 1.6, cy + r * 0.25, r * 3.2, r * 1.2, (0.12, 0.1, 0.12, a))
+    else:
+        for k in (-1, 0, 1):
+            circulo(cx + k * r * 0.95, cy + (0 if k else -r * 0.3), r * 0.5, (0.7, 0.8, 1.0, a), 10)
 
 
 class Interfaz:
@@ -267,16 +300,19 @@ class Interfaz:
             else:
                 actual = (actual + " " + p).strip()
         lineas.append(actual)
-        h = max(72, 52 + 20 * len(lineas))
-        rect(x0, 8, w, h, (0, 0, 0, 0.58))
-        self.chico.dibujar(etiqueta, x0 + 12, 12, col)
+        h = max(92, 72 + 20 * len(lineas))
+        panel(x0, 8, w, h, col)
+        self.chico.dibujar(etiqueta, x0 + 34, 14, col)
+        icono_fase(fase, x0 + 20, 22, 6)
         # barra de la jornada con las tres fases
         f = partida.t / reglas.RONDA_SEG
         for (a, b, nombre) in reglas.FASES:
             c = {"noche": (0.2, 0.25, 0.55), "manana": (0.9, 0.75, 0.25), "regreso": (0.9, 0.5, 0.25), "plaza": (0.35, 0.4, 0.8)}[nombre]
             rect(x0 + 12 + a * (w - 24), 34, (min(b, 1.0) - a) * (w - 24) - 2, 6, (*c, 0.55))
         rect(x0 + 12 + f * (w - 24) - 1, 30, 3, 14, (1, 1, 1, 1))
-        y = 46
+        for (a_, b_, nombre) in reglas.FASES:
+            icono_fase(nombre, x0 + 12 + (a_ + (min(b_, 1.0) - a_) / 2) * (w - 24), 54, 4, 0.9 if nombre == fase else 0.35)
+        y = 66
         for ln in lineas:
             self.chico.dibujar(ln, x0 + 12, y, (1, 1, 1, 1))
             y += 20
@@ -358,7 +394,7 @@ class Interfaz:
         j = partida.jugador
         mer = partida.rol == "comerciante"
         # panel superior izquierdo, compacto
-        rect(12, 10, 292, 92 if mer else 78, (0, 0, 0, 0.5))
+        panel(12, 10, 292, 96 if mer else 80, (1, 0.85, 0.4) if mer else (0.5, 0.85, 1.0))
         rol = "COMERCIANTE" if mer else "DETECTIVE"
         self.medio.dibujar(f"{rol}", 22, 12, (1, 0.9, 0.55, 1) if mer else (0.55, 0.9, 1, 1))
         self.chico.dibujar(f"Noche {partida.ronda}/{reglas.RONDAS}", 214, 17, (1, 1, 1, 0.8))
@@ -377,7 +413,7 @@ class Interfaz:
         # creencia colectiva (regla de tres)
         vistos = partida.tipos_vistos()
         x0 = ANCHO - 320
-        rect(x0 - 10, 10, 310, 92, (0, 0, 0, 0.5))
+        panel(x0 - 10, 10, 310, 96, (1.0, 0.45, 0.35))
         self.medio.dibujar("La aldea cree...", x0, 12, (1, 0.6, 0.5, 1))
         for i, t in enumerate(reglas.TIPOS):
             col = (1.0, 0.45, 0.3, 1) if t in vistos else (0.3, 0.3, 0.3, 0.9)
@@ -403,20 +439,29 @@ class Interfaz:
         # indicación contextual: la tecla que toca ahora
         sug = self._sugerencia(partida)
         if sug:
-            letra, texto = sug
+            letra, texto = sug[:2]
             ancho = self.medio.ancho(texto) + 70
             x = ANCHO / 2 - ancho / 2
-            rect(x - 8, ALTO - 124, ancho + 16, 46, (0, 0, 0, 0.6))
+            panel(x - 8, ALTO - 126, ancho + 16, 50, (1, 1, 1), 0.7)
+            if len(sug) > 2 and letra:       # tecla flotando sobre lo que se puede usar
+                pp = self.proyectar(*sug[2])
+                if pp:
+                    bob = 4 * math.sin(self.tick * 5)
+                    self.tecla(letra, pp[0] - 17, pp[1] - 44 + bob, True)
             if letra:
                 self.tecla(letra, x, ALTO - 118, True, 34 if len(letra) == 1 else 90)
                 self.medio.dibujar(texto, x + (46 if len(letra) == 1 else 102), ALTO - 114, (1, 1, 1, 1))
             else:
                 self.medio.centrado(texto, ANCHO / 2, ALTO - 114, (1, 1, 1, 1))
         # avisos
-        y = ALTO - 160
+        y = ALTO - 172
         for texto, seg, col in reversed(partida.avisos):
-            self.chico.centrado(texto, ANCHO / 2, y, (*col, min(1.0, seg)))
-            y -= 22
+            a = min(1.0, seg)
+            w_ = self.chico.ancho(texto) + 28
+            rect(ANCHO / 2 - w_ / 2, y - 3, w_, 25, (0.04, 0.05, 0.08, 0.6 * a))
+            rect(ANCHO / 2 - w_ / 2, y - 3, 4, 25, (*col[:3], a))
+            self.chico.centrado(texto, ANCHO / 2, y, (1, 1, 1, a))
+            y -= 29
         self.chico.dibujar(f"{NOMBRES[camaras.modo]}  [F1 F2 F3 / C]   ·   {fps:.0f} FPS", 14, ALTO - 26,
                            (1, 1, 1, 0.55))
         self.minimapa(partida, camaras.yaw)
@@ -431,23 +476,23 @@ class Interfaz:
         if partida.rol == "comerciante":
             r = partida.recurso_cercano()
             if r:
-                return "E", f"recoger {r.tipo}"
+                return "E", f"recoger {r.tipo}", (r.x, partida.jugador.y + 1.2, r.z)
             if partida.pista_cercana() and any(q.progreso > 0 for q in partida.activas()):
                 return "E", "reforzar la pista (1 tronco)"
             a = partida.cliente_cercano()
             if a:
                 if a.convencido and a.compras < 3:
-                    return "E", f"vender amuleto a {a.nombre} (${partida.precio(a)})"
+                    return "E", f"vender amuleto a {a.nombre} (${partida.precio(a)})", (a.x, a.y + a.hs + 2.1 * a.escala, a.z)
                 if not a.convencido:
-                    return "E", f"contarle el chisme a {a.nombre}"
+                    return "E", f"contarle el chisme a {a.nombre}", (a.x, a.y + a.hs + 2.1 * a.escala, a.z)
                 return None, f"{a.nombre} ({reglas.PERSONALIDADES[a.personalidad]['texto']})"
         else:
             p = partida.pista_cercana()
             if p:
-                return "E", f"mantén para analizar la pista ({p.tipo})"
+                return "E", f"mantén para analizar la pista ({p.tipo})", (p.x, partida.jugador.y + 1.0, p.z)
             a = partida.cliente_cercano()
             if a:
-                return "E", f"interrogar a {a.nombre}"
+                return "E", f"interrogar a {a.nombre}", (a.x, a.y + a.hs + 2.1 * a.escala, a.z)
         return None
 
     # ------------------------------------------------------------------ menú
@@ -474,6 +519,10 @@ class Interfaz:
         self.medio.centrado("El precio de una mentira", ANCHO / 2, 122, (1, 1, 1, 0.9))
         self.chico.centrado("Un rumor repetido por tres personas se vuelve verdad. La Bestia no existe.",
                             ANCHO / 2, 160, (0.85, 0.85, 0.85, 1))
+        dd = reglas.dif()
+        colores = {"facil": (0.5, 1.0, 0.6), "normal": (1.0, 0.9, 0.5), "dificil": (1.0, 0.45, 0.4)}
+        self.medio.centrado(f"Dificultad: {dd['nombre'].upper()}   (F4 para cambiar)", ANCHO / 2, 188,
+                            (*colores[A.dificultad], 1))
         sobre = None
         for i, c in enumerate(self.TARJETAS):
             x, y, w, h = self.rect_tarjeta(i)
@@ -503,6 +552,21 @@ class Interfaz:
         self.chico.centrado("Resolución, pantalla completa y suavizado se aplican al reiniciar.   Esc: salir",
                             ANCHO / 2, ALTO - 44, (0.7, 0.7, 0.7, 1))
         return sobre
+
+    def pausa(self, t):
+        rect(0, 0, ANCHO, ALTO, (0, 0, 0, 0.6))
+        panel(ANCHO / 2 - 330, 110, 660, 500, (1, 0.85, 0.4), 0.85)
+        self.grande.centrado("PAUSA", ANCHO / 2, 128, (1, 0.9, 0.6, 1))
+        filas = [("WASD", "mover"), ("Shift", "correr"), ("Espacio", "saltar"), ("Ratón", "mirar (1ª y 2ª persona)"),
+                 ("F1 F2 F3 / C", "cámara: 1ª, 2ª (retrovisor), 3ª (dron)"), ("E", "acción: recoger, chisme, vender, interrogar, analizar"),
+                 ("Z X V", "dejar huella / aullido / destrozo (solo de noche)"), ("B", "botas veloces ($40)"),
+                 ("F7 F8 F9", "volumen de música / efectos / voces"), ("Enter", "saltar la narración")]
+        y = 215
+        for tecla, texto in filas:
+            self.tecla(tecla, ANCHO / 2 - 300, y - 2, True, max(60, int(self.medio.ancho(tecla)) + 24))
+            self.chico.dibujar(texto, ANCHO / 2 - 150, y + 6, (0.9, 0.92, 1, 1))
+            y += 38
+        self.medio.centrado("Esc: seguir jugando      M: menú principal", ANCHO / 2, 575, (1, 1, 1, 0.6 + 0.4 * math.sin(t * 3)))
 
     # ------------------------------------------------------------------ finales
     def final(self, partida):

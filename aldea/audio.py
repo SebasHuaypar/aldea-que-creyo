@@ -192,13 +192,18 @@ def _lados(pos=None, pan=None):
     return k * (1.0 - 0.6 * max(0.0, lado)), k * (1.0 - 0.6 * max(0.0, -lado))
 
 
-def _reproducir(snd, vol, pos=None, pan=None):
+def _reproducir(snd, vol, pos=None, pan=None, maxtime=0):
     izq, der = _lados(pos, pan)
-    if max(izq, der) * vol < 0.02:
+    mayor = max(izq, der) * vol
+    if mayor < 0.02:
         return None
-    ch = snd.play()
+    # El volumen va en el propio Sound (antes de sonar) y un fundido de entrada corto: si se ajustara solo el
+    # canal después de play(), cada sonido empezaría un instante a volumen completo (un "golpe" al pisar).
+    snd.set_volume(min(1.0, mayor))
+    ch = snd.play(maxtime=maxtime, fade_ms=12)
     if ch is not None:
-        ch.set_volume(izq * vol, der * vol)
+        k = min(1.0, mayor) / mayor if mayor > 0 else 1.0
+        ch.set_volume(izq * vol * k, der * vol * k)
     return ch
 
 
@@ -212,7 +217,8 @@ def efecto(clave, pos=None, vol=1.0, pan=None):
     if snd is None and clave in ALTERNATIVAS:
         snd = _sonido("efectos/" + ALTERNATIVAS[clave])
     if snd is not None:
-        _reproducir(snd, VOL_EFECTO.get(clave, 1.0) * vol * A.vol_efectos, pos, pan)
+        _reproducir(snd, VOL_EFECTO.get(clave, 1.0) * vol * A.vol_efectos, pos, pan,
+                    maxtime=320 if clave.startswith('paso_') else 0)
 
 
 def decir(aldeano, clave, retraso=0.0):
