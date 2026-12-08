@@ -73,6 +73,13 @@ Finales: comerciante gana → la Bestia aparece sobre la muralla, se revela la v
 
 **Motor de audio: hecho.** `aldea/audio.py` ya está enganchado en todo el juego (lo descrito abajo en 1 y 2, más voces, narrador sincronizado con los textos de los finales y pregones del mercado). Solo faltan los archivos: van en `assets/audio/` con los nombres de [assets/audio/LISTA.md](assets/audio/LISTA.md). Sirven los `.mp3` tal como se descargan de **Suno** (música) y **ElevenLabs** (voces); un `.ogg` debe ser Vorbis. Si falta un archivo ese sonido no suena y el juego sigue igual. `python -m aldea.audio` muestra qué falta y qué archivos no se pueden leer. Los volúmenes (`vol_musica`, `vol_efectos`, `vol_voces`) se guardan en `ajustes.json`.
 
+**Estado del audio (7-dic-2026)**
+- Guion: hecho (`aldea/guion.py`).
+- Música: 4/8 listas (menú, mañana, tarde, noche; hechas con Suno, recortadas y niveladas a −18 LUFS).
+  **Pendiente:** los 4 finales: `final_comerciante_gana`, `final_comerciante_pierde`, `final_detective_gana`,
+  `final_detective_pierde`. Mientras falten, cada final queda sin música (el resto funciona).
+- Efectos: pendientes. Voces: pendientes.
+
 ### 1. Música (Suno), en bucle
 - Menú / introducción: tema misterioso y tranquilo.
 - Día (mañana): folk ligero y cálido, ritmo calmado.

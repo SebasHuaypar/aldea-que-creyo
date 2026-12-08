@@ -10,14 +10,14 @@ Si un archivo falta, ese sonido no suena y el juego sigue. `python -m aldea.audi
 Voces de aldeanos: opcionalmente `voces/aldeanos/<hombre|mujer>_<personalidad>_<clave>` reemplaza a la
 voz general para una personalidad (miedoso, bromista, valiente, chismoso, normal).
 
-**Listos: 0/102**
+**Listos: 4/102**
 
 ## Música
 
-- [ ] `musica/menu`: Menú e introducción de cada rol. Estilo: misterioso y tranquilo
-- [ ] `musica/manana`: Mañana: los aldeanos trabajan fuera (~42 s por ronda). Estilo: folk ligero y cálido, ritmo calmado
-- [ ] `musica/tarde`: Tarde: vuelven por los caminos (~22 s por ronda). Estilo: sube la tensión, ritmo medio
-- [ ] `musica/noche`: Noche en la plaza (~36 s por ronda). Estilo: oscuro, tensión creciente
+- [x] `musica/menu`: Menú e introducción de cada rol. Estilo: misterioso y tranquilo
+- [x] `musica/manana`: Mañana: los aldeanos trabajan fuera (~42 s por ronda). Estilo: folk ligero y cálido, ritmo calmado
+- [x] `musica/tarde`: Tarde: vuelven por los caminos (~22 s por ronda). Estilo: sube la tensión, ritmo medio
+- [x] `musica/noche`: Noche en la plaza (~36 s por ronda). Estilo: oscuro, tensión creciente
 - [ ] `musica/final_comerciante_gana`: Final: la Bestia sobre la muralla y se descubre el engaño. Estilo: revelación y caos
 - [ ] `musica/final_comerciante_pierde`: Final: el acreedor encapuchado se lo lleva todo. Estilo: grave, amenazante
 - [ ] `musica/final_detective_gana`: Final: caso resuelto. Estilo: triunfo sobrio
