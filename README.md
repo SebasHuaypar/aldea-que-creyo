@@ -78,7 +78,10 @@ Finales: comerciante gana → la Bestia aparece sobre la muralla, se revela la v
 - Música: 4/8 listas (menú, mañana, tarde, noche; hechas con Suno, recortadas y niveladas a −18 LUFS).
   **Pendiente:** los 4 finales: `final_comerciante_gana`, `final_comerciante_pierde`, `final_detective_gana`,
   `final_detective_pierde`. Mientras falten, cada final queda sin música (el resto funciona).
-- Efectos: pendientes. Voces: pendientes.
+- Efectos: 8/25 listos (pasos en tierra y pasto, aterrizaje, fabricar huella/aullido/destrozo, reforzar,
+  pista perdida). **Pendientes:** clic, recoger, venta, análisis, desmentida, ambiente día/noche, campanas,
+  aullido lejano, rugido, transición de día, salto, interrogar, botas, convencido, rumor, pasos del acreedor.
+- Voces: pendientes.
 
 ### 1. Música (Suno), en bucle
 - Menú / introducción: tema misterioso y tranquilo.

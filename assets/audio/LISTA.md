@@ -10,7 +10,7 @@ Si un archivo falta, ese sonido no suena y el juego sigue. `python -m aldea.audi
 Voces de aldeanos: opcionalmente `voces/aldeanos/<hombre|mujer>_<personalidad>_<clave>` reemplaza a la
 voz general para una personalidad (miedoso, bromista, valiente, chismoso, normal).
 
-**Listos: 4/102**
+**Listos: 12/102**
 
 ## Música
 
@@ -25,18 +25,18 @@ voz general para una personalidad (miedoso, bromista, valiente, chismoso, normal
 
 ## Efectos
 
-- [ ] `efectos/paso_tierra`: Pasos del jugador en la plaza y los caminos
-- [ ] `efectos/paso_pasto`: Pasos del jugador sobre pasto (si falta, usa paso_tierra)
+- [x] `efectos/paso_tierra`: Pasos del jugador en la plaza y los caminos
+- [x] `efectos/paso_pasto`: Pasos del jugador sobre pasto (si falta, usa paso_tierra)
 - [ ] `efectos/salto`: El jugador salta
-- [ ] `efectos/aterrizaje`: El jugador cae al suelo
+- [x] `efectos/aterrizaje`: El jugador cae al suelo
 - [ ] `efectos/recoger`: Recoger un insumo (tronco, hueso o barro)
-- [ ] `efectos/fabricar_huella`: Fabricar una huella falsa (Z)
-- [ ] `efectos/fabricar_aullido`: Fabricar un aullido falso (X)
-- [ ] `efectos/fabricar_destrozo`: Fabricar un destrozo (V)
-- [ ] `efectos/reforzar`: Reforzar una pista que el detective analiza
+- [x] `efectos/fabricar_huella`: Fabricar una huella falsa (Z)
+- [x] `efectos/fabricar_aullido`: Fabricar un aullido falso (X)
+- [x] `efectos/fabricar_destrozo`: Fabricar un destrozo (V)
+- [x] `efectos/reforzar`: Reforzar una pista que el detective analiza
 - [ ] `efectos/analisis`: BUCLE mientras el detective mantiene E sobre una pista
 - [ ] `efectos/desmentida`: El jugador detective desmiente una pista
-- [ ] `efectos/pista_perdida`: El detective rival le desmiente una pista al comerciante
+- [x] `efectos/pista_perdida`: El detective rival le desmiente una pista al comerciante
 - [ ] `efectos/interrogar`: Interrogar a un aldeano
 - [ ] `efectos/venta`: Vender un amuleto (monedas)
 - [ ] `efectos/botas`: Comprar las botas veloces
