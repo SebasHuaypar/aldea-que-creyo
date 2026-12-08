@@ -518,7 +518,7 @@ class Partida:
         m = self.ia
         self.ia_pistas_t -= dt
         if self.ia_pistas_t <= 0 and len(self.activas()) < 6 and self.fase_dia() == "manana":
-            self.ia_pistas_t = self.rng.uniform(6.0, 10.0)
+            self.ia_pistas_t = self.rng.uniform(14.0, 22.0)
             tipo = self.rng.choice(TIPOS)
             for _ in range(30):
                 ex, ez = self.rng.choice(self.mundo.entradas)
@@ -554,7 +554,7 @@ class Partida:
         if p is not None and manteniendo_e:
             if self.analizando is not p:
                 self.analizando = p
-            p.progreso += dt / 6.0
+            p.progreso += dt / 8.0
             if p.progreso >= 1.0:
                 self._desmentida(p, "tú")
                 self.analizando = None

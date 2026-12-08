@@ -31,7 +31,7 @@ Personalidades: miedoso (se convence con 1 pista), chismoso (cuenta todo), norma
 | Rol | Objetivo | Acciones |
 |---|---|---|
 | **Comerciante** | Reunir $280 antes de la noche 3 | **E** recoge insumos (troncos/huesos/barro), **Z** huella, **X** aullido, **V** destrozo, **E** sobre una pista del detective la refuerza (1 tronco), **E** junto a un convencido vende amuleto, **B** botas ($40) |
-| **Detective** | Desmentir 3 pistas falsas | Mantén **E** junto a una pista (6 s); **E** sobre un aldeano lo interroga y marca la pista que vio |
+| **Detective** | Desmentir 3 pistas falsas | Mantén **E** junto a una pista (8 s); **E** sobre un aldeano lo interroga y marca la pista que vio |
 
 Finales: comerciante gana → la Bestia aparece sobre la muralla, se revela la verdad y su negocio se hunde; comerciante pierde → un acreedor encapuchado se lleva todo; detective gana → caso resuelto; detective pierde → aparece la Bestia.
 
@@ -60,7 +60,7 @@ Finales: comerciante gana → la Bestia aparece sobre la muralla, se revela la v
 - Sistema de creencia, pistas, 3 rondas con rutina diaria de los aldeanos, 10 aldeanos aleatorios, insumos dispersos al azar cada partida.
 - Los dos roles jugables contra una IA, objetivos guiados, minimapa, intro y 4 finales.
 - Calidad gráfica ajustable (baja/media/alta).
-- Balance (probado con bots): el comerciante competente gana en ~160 s; el detective en ~120 s. Constantes en `aldea/reglas.py` (`DEUDA`, `RONDA_SEG`, tiempo de análisis, retrasos de la IA).
+- Balance (probado con bots): ambos roles se ganan en ~2-4 min con juego competente. Constantes en `aldea/reglas.py` (`DEUDA`, `RONDA_SEG`, tiempo de análisis, retrasos de la IA).
 
 **Limitaciones conocidas**
 - El bot comerciante es simple y a veces se atasca; no representa a un jugador humano.
