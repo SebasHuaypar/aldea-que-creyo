@@ -772,4 +772,15 @@ def leer_argumentos(argv):
 
 
 def main():
-    Juego(leer_argumentos(sys.argv[1:])).ejecutar()
+    """Arranca el juego. Si algo falla (o el sistema lo cierra de golpe) queda el motivo en crash.log."""
+    import faulthandler
+    import traceback
+    ruta = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "crash.log")
+    registro = open(ruta, "w", encoding="utf8")
+    faulthandler.enable(file=registro, all_threads=True)      # también cuando se cae por dentro de OpenGL/SDL
+    try:
+        Juego(leer_argumentos(sys.argv[1:])).ejecutar()
+    except Exception:
+        traceback.print_exc(file=registro)
+        registro.flush()
+        raise
