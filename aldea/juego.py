@@ -253,6 +253,15 @@ class Juego:
             return
         if k == pygame.K_F12:
             self._guardar_captura("captura.png")
+        if k in (pygame.K_F7, pygame.K_F8, pygame.K_F9):          # volumen: en el menú y jugando
+            cual = {pygame.K_F7: 'musica', pygame.K_F8: 'efectos', pygame.K_F9: 'voces'}[k]
+            v = A.bajar_volumen(cual)
+            audio.probar(cual)
+            if self.estado != 'menu' and p:
+                nombre = {'musica': 'música', 'efectos': 'efectos', 'voces': 'voces'}[cual]
+                p.aviso(f"Volumen de {nombre}: {round(v * 100)} %   (F7 música · F8 efectos · F9 voces)",
+                        2.5, (0.85, 0.95, 1.0))
+            return
         if self.estado == 'menu':
             if k in (pygame.K_F5, pygame.K_F6, pygame.K_F11, pygame.K_1, pygame.K_KP1, pygame.K_2, pygame.K_KP2):
                 audio.efecto('clic')

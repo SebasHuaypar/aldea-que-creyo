@@ -22,8 +22,8 @@ class Ajustes:
         self.calidad = "media"
         self.resolucion = 1               # índice en RESOLUCIONES
         self.pantalla_completa = False
-        self.vol_musica = 0.7             # volúmenes de 0 a 1
-        self.vol_efectos = 0.9
+        self.vol_musica = 0.8             # volúmenes de 0 a 1 (F7/F8/F9 bajan de a 20 %)
+        self.vol_efectos = 1.0
         self.vol_voces = 1.0
         self.cargar()
 
@@ -44,7 +44,8 @@ class Ajustes:
             self.resolucion = max(0, min(len(RESOLUCIONES) - 1, int(d.get("resolucion", 1))))
             self.pantalla_completa = bool(d.get("pantalla_completa", False))
             for k in ("vol_musica", "vol_efectos", "vol_voces"):
-                setattr(self, k, max(0.0, min(1.0, float(d.get(k, getattr(self, k))))))
+                v = max(0.0, min(1.0, float(d.get(k, getattr(self, k)))))
+                setattr(self, k, round(v * 5) / 5)        # al paso de 20 % más cercano
         except (OSError, ValueError):
             pass
 
@@ -68,6 +69,14 @@ class Ajustes:
     def alternar_pantalla(self):
         self.pantalla_completa = not self.pantalla_completa
         self.guardar()
+
+    def bajar_volumen(self, cual):
+        """cual: 'musica', 'efectos' o 'voces'. Baja 20 %; después de 0 vuelve a 100 %. Devuelve el nuevo valor."""
+        clave = "vol_" + cual
+        v = round(getattr(self, clave) - 0.2, 1)
+        setattr(self, clave, 1.0 if v < -0.01 else max(0.0, v))
+        self.guardar()
+        return getattr(self, clave)
 
 
 A = Ajustes()

@@ -428,13 +428,16 @@ class Interfaz:
         k = 0.6 + 0.4 * math.sin(t * 3)
         self.medio.centrado("Pulsa 1 (Comerciante) o 2 (Detective)", ANCHO / 2, 546, (1, 1, 1, k))
         w, h = A.tamano
-        rect(ANCHO / 2 - 330, 590, 660, 82, (0, 0, 0, 0.55))
+        rect(ANCHO / 2 - 330, 590, 660, 106, (0, 0, 0, 0.55))
         self.chico.centrado(f"F5  Calidad gráfica: {A.calidad.upper()}  (baja = para PCs modestos)", ANCHO / 2, 598,
                             (1, 0.95, 0.7, 1))
         self.chico.centrado(f"F6  Resolución: {w}x{h}      F11  Pantalla completa: {'SÍ' if A.pantalla_completa else 'NO'}",
                             ANCHO / 2, 622, (1, 0.95, 0.7, 1))
+        pct = lambda v: f"{round(v * 100)} %"
+        self.chico.centrado(f"Volumen:  F7 Música {pct(A.vol_musica)}    F8 Efectos {pct(A.vol_efectos)}    "
+                            f"F9 Voces {pct(A.vol_voces)}", ANCHO / 2, 646, (0.75, 0.95, 1, 1))
         self.chico.centrado("La resolución, la pantalla completa y el suavizado se aplican al reiniciar el juego.",
-                            ANCHO / 2, 646, (0.8, 0.8, 0.8, 1))
+                            ANCHO / 2, 670, (0.8, 0.8, 0.8, 1))
 
     # ------------------------------------------------------------------ finales
     def final(self, partida):

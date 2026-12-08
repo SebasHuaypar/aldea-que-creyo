@@ -35,7 +35,7 @@ Personalidades: miedoso (se convence con 1 pista), chismoso (cuenta todo), norma
 
 Finales: comerciante gana → la Bestia aparece sobre la muralla, se revela la verdad y su negocio se hunde; comerciante pierde → un acreedor encapuchado se lleva todo; detective gana → caso resuelto; detective pierde → aparece la Bestia.
 
-**Controles generales:** WASD mover, Shift correr, Espacio saltar, ratón mirar. **F1** primera persona (brazos y pies), **F2** segunda persona (retrovisor), **F3** tercera persona (dron), **C** alterna. **F5** calidad, **F6** resolución, **F11** pantalla completa (resolución y pantalla completa se aplican al reiniciar), Enter cierra la introducción, Esc menú.
+**Controles generales:** WASD mover, Shift correr, Espacio saltar, ratón mirar. **F1** primera persona (brazos y pies), **F2** segunda persona (retrovisor), **F3** tercera persona (dron), **C** alterna. **F5** calidad, **F6** resolución, **F7/F8/F9** volumen de música/efectos/voces (bajan de a 20 %, también jugando), **F11** pantalla completa (resolución y pantalla completa se aplican al reiniciar), Enter cierra la introducción, Esc menú.
 
 ## Estructura del código
 
@@ -81,6 +81,7 @@ Finales: comerciante gana → la Bestia aparece sobre la muralla, se revela la v
 - Efectos: 8/25 listos (pasos en tierra y pasto, aterrizaje, fabricar huella/aullido/destrozo, reforzar,
   pista perdida). **Pendientes:** clic, recoger, venta, análisis, desmentida, ambiente día/noche, campanas,
   aullido lejano, rugido, transición de día, salto, interrogar, botas, convencido, rumor, pasos del acreedor.
+- Volumen: hecho (F7/F8/F9 en el menú y en la partida; se guarda en `ajustes.json`).
 - Voces: 70/70 listas (ElevenLabs, una tirada por voz cortada en sus pausas y nivelada a −16 LUFS;
   textos en [docs/voces_elevenlabs.md](docs/voces_elevenlabs.md)).
 
@@ -126,7 +127,7 @@ Dónde engancharlos (todos en `aldea/reglas.py` salvo indicación):
 Hay que escribir: intro del comerciante, intro del detective, un texto breve por noche, y los 4 finales (revelación, acreedor, caso resuelto, la Bestia). Los textos actuales son provisionales; se cambian en `interfaz.py` y `reglas.py`.
 
 ### 5. Otros pendientes
-- Opciones de volumen (música/efectos) en el menú de `Interfaz`; guardar en `ajustes.json` (ya existe vía `aldea/ajustes.py`).
+- ~~Opciones de volumen en el menú~~: hecho (F7/F8/F9).
 - Probar en otra PC y ajustar los presets de calidad.
 - Pulir la escena final y los modelos si hay tiempo.
 - Grabar el video del gameplay y subir el repo a GitHub (entregar enlaces).

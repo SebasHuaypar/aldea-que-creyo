@@ -279,6 +279,23 @@ def protagonista(clave, espera=6.0):
     return True
 
 
+def probar(cual):
+    """Muestra corta al cambiar el volumen de 'efectos' o 'voces' (la música se oye sola)."""
+    if not _activo:
+        return
+    if cual == "efectos":
+        for clave in ("clic", "recoger", "fabricar_huella", "paso_tierra"):
+            if existe("efectos/" + clave):
+                efecto(clave)
+                return
+    elif cual == "voces":
+        for rel in ("voces/aldeanos/hombre_que_es_eso", "voces/aldeanos/mujer_que_es_eso"):
+            snd = _sonido(rel)
+            if snd is not None:
+                _reproducir(snd, A.vol_voces)
+                return
+
+
 def musica(nombre):
     """Pide la música musica/<nombre>; el cambio se hace con fundido en actualizar()."""
     if nombre != _musica["objetivo"]:
@@ -327,7 +344,7 @@ def actualizar(dt, jugando=False, hora=0.0, analizando=False):
     nar = _canal["narrador"]
     if _cola_narrador and not nar.get_busy():
         nar.play(_cola_narrador.pop(0))
-        nar.set_volume(A.vol_voces, A.vol_voces)
+    nar.set_volume(A.vol_voces, A.vol_voces)          # así un cambio de volumen se nota al instante
     _actualizar_musica(dt, nar.get_busy())
     _actualizar_ambiente(dt, jugando, hora)
     ch = _canal["analisis"]
