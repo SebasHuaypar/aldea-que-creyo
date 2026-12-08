@@ -25,7 +25,7 @@ FASES = ((0.0, 0.42, "manana"), (0.42, 0.64, "regreso"), (0.64, 1.01, "plaza"))
 PLAZA_SPOTS = [(0, 3.5), (4.5, 5), (-4.5, 5), (7, -2), (-7, -2), (0, -9), (3.5, -14), (-3.5, -19),
                (2, -23), (-14, 5), (-11.5, 8), (11.5, 7), (8, 11), (-8, 11), (0, 13)]
 RONDAS = 3
-DEUDA = 320
+DEUDA = 280
 VISION = 5.0
 ALCANCE = 2.6
 
@@ -507,11 +507,11 @@ class Partida:
         else:
             d.mover(0, 0, dt, self.mundo)
             self.ia_analisis += dt
-            p.progreso = min(1.0, self.ia_analisis / 6.0)
-            if self.ia_analisis >= 6.0:
+            p.progreso = min(1.0, self.ia_analisis / 7.0)
+            if self.ia_analisis >= 7.0:
                 self._desmentida(p, "el detective")
                 self.ia_objetivo = None
-                self.ia_espera = max(16.0, 44.0 - 6.0 * self.ronda)
+                self.ia_espera = max(22.0, 56.0 - 6.0 * self.ronda)
 
     def _comerciante_ia(self, dt):
         """El comerciante (IA) va dejando pistas falsas por la aldea."""
@@ -554,7 +554,7 @@ class Partida:
         if p is not None and manteniendo_e:
             if self.analizando is not p:
                 self.analizando = p
-            p.progreso += dt / 2.5
+            p.progreso += dt / 6.0
             if p.progreso >= 1.0:
                 self._desmentida(p, "tú")
                 self.analizando = None

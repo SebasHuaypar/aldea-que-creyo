@@ -529,6 +529,7 @@ class Juego:
         dt = 1 / 30
         objetivo = None
         sig_pista = 0.0
+        ultimo, atasco = (0.0, 0.0), 0
         pasos = 0
         while p.fase == 'jugando' and pasos < 30 * 300:
             pasos += 1
@@ -547,7 +548,9 @@ class Juego:
                     if p.cliente_cercano() is c:
                         p.interactuar()
                 elif necesita and lista:
-                    r = min(lista, key=lambda x: (x.x - j.x) ** 2 + (x.z - j.z) ** 2)
+                    falta = [x for x in lista if (x.tipo == 'huesos' and p.inv['huesos'] < 1) or
+                             (x.tipo == 'barro' and p.inv['barro'] < 1) or (x.tipo == 'troncos' and p.inv['troncos'] < 3)]
+                    r = min(falta or lista, key=lambda x: (x.x - j.x) ** 2 + (x.z - j.z) ** 2)
                     destino = (r.x, r.z)
                 else:
                     c = min(p.aldeanos, key=lambda a: (a.x - j.x) ** 2 + (a.z - j.z) ** 2)
@@ -565,6 +568,13 @@ class Juego:
                 if destino:
                     dx, dz = destino[0] - j.x, destino[1] - j.z
                     d = math.hypot(dx, dz) or 1
+                    if pasos % 45 == 0:
+                        if (j.x - ultimo[0]) ** 2 + (j.z - ultimo[1]) ** 2 < 1.0 and d > 3:
+                            atasco = 40
+                        ultimo = (j.x, j.z)
+                    if atasco > 0:
+                        atasco -= 1
+                        dx, dz, d = -dz, dx, 1.0
                     j.mover(dx / d * (d > 1.6), dz / d * (d > 1.6), dt, self.mundo)
                 if p.dinero >= 40 and not p.botas:
                     p.comprar_botas()
@@ -577,7 +587,7 @@ class Juego:
                     j.mover(dx / d * (d > 1.2), dz / d * (d > 1.2), dt, self.mundo)
             p.actualizar(dt, True)
         print(f"BOT {rol}: {p.fase} - {p.razon}  (t={pasos * dt:.0f}s, ronda {p.ronda}, dinero {p.dinero}, "
-              f"desmentidas {p.desmentidas}, convencidos {p.n_convencidos()})")
+              f"desmentidas {p.desmentidas}, convencidos {p.n_convencidos()}, fab {p.fabricadas}, vend {p.vendidas}, inv {p.inv})")
         pygame.quit()
 
 

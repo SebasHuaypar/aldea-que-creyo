@@ -1,12 +1,11 @@
 # La Aldea Que Creyó
 
-Videojuego en PyGame (con PyOpenGL para el 3D) para el curso de Computación Gráfica.
-Inspirado en la frase **"Tres personas hacen un tigre"** (三人成虎): una mentira repetida por suficientes personas se vuelve verdad.
+*Tres personas hacen un tigre* (三人成虎): una mentira repetida por suficientes personas se vuelve verdad.
 
-Un comerciante endeudado inventa una criatura, **la Bestia**, fabricando pistas falsas para que la aldea la crea y le compre protección. Una detective analiza cada pista para desmentirlo. Duración: unos 5 minutos.
+Videojuego 3D en **PyGame + PyOpenGL** (OpenGL clásico, sin shaders) para Computación Gráfica. Todo el arte 3D está modelado con scripts de **Blender** y las texturas son pixel art generadas por código. Corre en PCs modestas gracias a los ajustes de calidad.
 
-- Roles: comerciante o detective (el otro lo controla la IA).
-- Diseño completo: [docs/La_Aldea_Que_Creyo_propuesta.pdf](docs/La_Aldea_Que_Creyo_propuesta.pdf)
+- Diseño: [docs/La_Aldea_Que_Creyo_propuesta.pdf](docs/La_Aldea_Que_Creyo_propuesta.pdf) y [docs/mapa_y_escenas.md](docs/mapa_y_escenas.md)
+- Entrega: presentación viernes 11-dic-2026 (8 min por equipo, máx. 5 min de juego).
 
 ## Cómo ejecutarlo
 
@@ -15,22 +14,107 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Controles: `WASD` mover, `Q`/`E` o clic derecho + arrastrar para girar la cámara, rueda para el zoom, `T` cambia la hora (día, atardecer, noche), `Esc` sale.
+Banderas útiles para pruebas: `--calidad baja|media|alta`, `--rol 1|2`, `--camara 1|2|3`, `--bot 1|2` (juega solo y muestra el resultado), `--captura archivo.png --cuadros N`, `--final 1..4` (ver un final directamente).
 
-## Estado
+## La historia y cómo se juega
 
-- Hecho: mundo 3D (terreno con colinas, caminos, 8 casas, muralla con puerta, bosque de ~400 pinos, pozo, antorchas, cercas), texturas pixel art generadas por código, ciclo día/noche con luces y niebla, personajes 3D con animación de caminar y aldeanos que deambulan.
-- Pendiente: sistema de creencia, evidencias, roles (comerciante y detective), las 3 noches, la Bestia y los finales.
+Un comerciante endeudado inventa una criatura, **la Bestia**, que no existe. Fabrica pistas falsas; si 3 aldeanos se convencen (o ven 3 tipos de pista), la aldea entera cree, y él les vende amuletos. Una detective intenta desmentir las pistas antes de la noche final.
 
-Documentos de diseño: [docs/mapa_y_escenas.md](docs/mapa_y_escenas.md).
+Cada ronda (3 en total, ~100 s) tiene tres fases, y la caja de objetivo (arriba al centro) te dice qué hacer con una flecha y la distancia:
 
+1. **Mañana:** los aldeanos trabajan fuera de la aldea (aserradero, cantera, campo, lago).
+2. **Tarde:** vuelven por los caminos de entrada y descubren las trampas/pistas que haya en el camino.
+3. **Noche:** se reúnen en la plaza: es el momento de vender (comerciante) o interrogar (detective).
 
-## Cómo se juega (primera versión jugable)
+Personalidades: miedoso (se convence con 1 pista), chismoso (cuenta todo), normal (2), valiente (3), bromista (no cree pero esparce el rumor).
 
-- `python main.py` → menú. **1** = Comerciante, **2** = Detective.
-- Comerciante: recoge troncos/huesos/barro (**E**), fabrica pistas falsas (**Z** huella, **X** aullido, **V** destrozo),
-  deja que los aldeanos las vean y véndeles protección (**E** junto a un convencido). Paga la deuda ($260) antes de la noche 3.
-- Detective: mantén **E** junto a una pista (puntos rojos del minimapa) para desmentirla. Desmiente 3 antes de la noche final.
-- Cámaras: **F1** primera persona, **F2** segunda (retrovisor), **F3** tercera (dron), **C** alterna. WASD mueve; ratón mira (1ª/2ª), clic derecho o Q/R orbita (3ª).
-- Regenerar modelos y mapa en Blender: `blender -b -P blender/construir_mapa.py`.
-- Pruebas: `python main.py --bot 1` (el bot juega de comerciante) o `--bot 2` (detective).
+| Rol | Objetivo | Acciones |
+|---|---|---|
+| **Comerciante** | Reunir $280 antes de la noche 3 | **E** recoge insumos (troncos/huesos/barro), **Z** huella, **X** aullido, **V** destrozo, **E** sobre una pista del detective la refuerza (1 tronco), **E** junto a un convencido vende amuleto, **B** botas ($40) |
+| **Detective** | Desmentir 3 pistas falsas | Mantén **E** junto a una pista (6 s); **E** sobre un aldeano lo interroga y marca la pista que vio |
+
+Finales: comerciante gana → la Bestia aparece sobre la muralla, se revela la verdad y su negocio se hunde; comerciante pierde → un acreedor encapuchado se lleva todo; detective gana → caso resuelto; detective pierde → aparece la Bestia.
+
+**Controles generales:** WASD mover, Shift correr, Espacio saltar, ratón mirar. **F1** primera persona (brazos y pies), **F2** segunda persona (retrovisor), **F3** tercera persona (dron), **C** alterna. **F5** calidad, **F6** resolución, **F11** pantalla completa (resolución y pantalla completa se aplican al reiniciar), Enter cierra la introducción, Esc menú.
+
+## Estructura del código
+
+| Archivo | Qué hace |
+|---|---|
+| `main.py` | Punto de entrada |
+| `aldea/juego.py` | Bucle principal, entrada, escenas finales, bot de pruebas |
+| `aldea/reglas.py` | Reglas del juego sin gráficos: pistas, creencia, aldeanos, IA rival, objetivos, rondas |
+| `aldea/mundo.py`, `relieve.py` | Mapa (carga el `.obj` de Blender), colisiones, terreno, pasto, sombras |
+| `aldea/personaje.py` | Personajes por partes con animación de caminar, saltos y brazos en primera persona |
+| `aldea/camaras.py` | Las 3 cámaras |
+| `aldea/luces.py`, `ajustes.py` | Ciclo día/noche, antorchas, niebla; presets de calidad |
+| `aldea/interfaz.py` | HUD, minimapa, menús, intro, transiciones, finales |
+| `aldea/modelo.py`, `texturas.py` | Cargador OBJ/MTL y texturas pixel art |
+| `blender/` | Scripts que modelan todo. Regenerar: `blender -b -P blender/construir_mapa.py` (agrega `-- sinrender` para saltar las capturas) |
+
+## Estado actual
+
+**Hecho**
+- Mundo 3D ampliado (100×100): aldea, muralla, mercado con vendedores, caminos, aserradero, cantera, campo, lago con muelle, bosque de 720 árboles.
+- 3 cámaras, movimiento con aceleración, correr y saltar.
+- Sistema de creencia, pistas, 3 rondas con rutina diaria de los aldeanos, 10 aldeanos aleatorios, insumos dispersos al azar cada partida.
+- Los dos roles jugables contra una IA, objetivos guiados, minimapa, intro y 4 finales.
+- Calidad gráfica ajustable (baja/media/alta).
+- Balance (probado con bots): el comerciante competente gana en ~160 s; el detective en ~120 s. Constantes en `aldea/reglas.py` (`DEUDA`, `RONDA_SEG`, tiempo de análisis, retrasos de la IA).
+
+**Limitaciones conocidas**
+- El bot comerciante es simple y a veces se atasca; no representa a un jugador humano.
+- No se ha probado en PCs distintas a la del desarrollo.
+- No hay sonido, música ni voces todavía.
+
+## Lo que falta: sonido, música, voces y guion (para mi amigo)
+
+El juego es **totalmente silencioso**. Sugerencia: crear la carpeta `assets/audio/` y un módulo `aldea/audio.py` con `pygame.mixer` (ya viene con PyGame; llamar `pygame.mixer.init()` al arrancar en `juego.py`). Formatos: `.ogg` para música, `.wav` u `.ogg` para efectos. Herramientas previstas: **Suno** (música) y **ElevenLabs** (voces).
+
+### 1. Música (Suno), en bucle
+- Menú / introducción: tema misterioso y tranquilo.
+- Día (mañana): folk ligero y cálido, ritmo calmado.
+- Tarde: sube la tensión, ritmo medio.
+- Noche en la plaza: oscuro, tensión creciente.
+- Final comerciante gana: revelación y caos (la Bestia sobre la muralla).
+- Final comerciante pierde: grave, amenazante (acreedor).
+- Final detective gana: triunfo sobrio. Final detective pierde: terror.
+- Cambio de música cuando cambia `partida.fase_dia()` (`"manana"`, `"regreso"`, `"plaza"`); hacer fundido de 1–2 s.
+
+### 2. Efectos de sonido
+Dónde engancharlos (todos en `aldea/reglas.py` salvo indicación):
+| Sonido | Dónde |
+|---|---|
+| Pasos (tierra/pasto) | `Personaje.mover` en `aldea/personaje.py`, según la animación de caminar |
+| Salto y aterrizaje | `Personaje.saltar` |
+| Recoger insumo | `interactuar` (rama `recurso_cercano`) |
+| Fabricar pista falsa (huella, aullido, destrozo) | `fabricar` (uno por tipo) |
+| Reforzar pista | `interactuar` (rama de pista con progreso) |
+| Análisis del detective (bucle mientras mantiene E) y desmentida lograda | `actualizar` / `_desmentida` |
+| Interrogar | `interrogar` |
+| Venta (monedas) | `vender` |
+| Comprar botas | `comprar_botas` |
+| Rumor que se esparce / aldeano se convence | `_aldeanos` (cuando `convencido` pasa a verdadero) |
+| Aullido lejano (ambiente, de noche) | según `hora_ambiente` |
+| Ambiente día (pájaros, viento, aldea) y noche (grillos, viento) | `juego.py` |
+| Transición "Día N" | `Interfaz.transicion` |
+| Campanas / alarma de la aldea cuando la aldea entera cree | `reglas.py` (colectiva) |
+| Rugido de la Bestia, pasos del acreedor | `_escena_final` en `juego.py` |
+| Clic de menú | `Interfaz.menu` |
+
+### 3. Voces (ElevenLabs)
+- **Narrador** (intro de cada rol y cada final): ver textos en `aldea/interfaz.py` (`intro`, `final`) y `razon` en `reglas.py (terminar)`. Escribir el guion definitivo y pedir cada línea como archivo.
+- **Aldeanos:** frases cortas que hoy salen como burbujas de texto con `Aldeano.decir(...)`. Ejemplos actuales: "¡Dame un amuleto!", "No sé... no he visto nada raro.", "Ya estoy protegido.", "Dame un momento...", "No he visto nada raro.", "¡Vi algo, te lo marco!". Grabar 2–3 variantes por personalidad (miedoso, bromista, valiente, chismoso, normal) y reproducirlas dentro de `decir`.
+- **Vendedores del mercado:** pregones breves.
+- **Comerciante, detective y acreedor encapuchado:** líneas en los finales y al descubrir pistas (`aviso` en `reglas.py`).
+- Mantener los subtítulos: el texto ya aparece en pantalla; el audio es un añadido.
+
+### 4. Guion
+Hay que escribir: intro del comerciante, intro del detective, un texto breve por noche, y los 4 finales (revelación, acreedor, caso resuelto, la Bestia). Los textos actuales son provisionales; se cambian en `interfaz.py` y `reglas.py`.
+
+### 5. Otros pendientes
+- Opciones de volumen (música/efectos) en el menú de `Interfaz`; guardar en `ajustes.json` (ya existe vía `aldea/ajustes.py`).
+- Probar en otra PC y ajustar los presets de calidad.
+- Pulir la escena final y los modelos si hay tiempo.
+- Grabar el video del gameplay y subir el repo a GitHub (entregar enlaces).
+- Presentación: 8 min por equipo; juega un compañero que no sea del equipo, así que la introducción en pantalla debe explicarlo todo.
