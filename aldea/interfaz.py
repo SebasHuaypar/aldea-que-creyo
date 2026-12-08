@@ -94,13 +94,9 @@ def circulo(cx, cy, r, color, n=18):
 
 
 def panel(x, y, w, h, acento=(1, 1, 1), alpha=0.66):
-    """Panel oscuro con sombra, borde fino y una franja de color arriba."""
-    rect(x + 2, y + 4, w, h, (0, 0, 0, 0.28))
-    rect(x, y, w, h, (0.04, 0.05, 0.08, alpha))
-    rect(x, y, w, 3, (*acento[:3], 0.95))
-    rect(x, y + h - 1, w, 1, (1, 1, 1, 0.10))
-    rect(x, y + 3, 1, h - 3, (1, 1, 1, 0.08))
-    rect(x + w - 1, y + 3, 1, h - 3, (1, 1, 1, 0.08))
+    """Fondo discreto: velo oscuro muy suave y una línea fina de color abajo (estilo minimalista)."""
+    rect(x, y, w, h, (0, 0, 0, alpha * 0.42))
+    rect(x, y + h - 1, w, 1, (*acento[:3], 0.55))
 
 
 def icono_fase(nombre, cx, cy, r, a=1.0):
@@ -362,7 +358,7 @@ class Interfaz:
             if t0 <= ahora < t0 + dur + 0.4:
                 a = min(1.0, (ahora - t0) / 0.5, (t0 + dur + 0.4 - ahora) / 0.5)
                 ancho = self.medio.ancho(texto) + 40
-                rect(ANCHO / 2 - ancho / 2, ALTO - 250, ancho, 44, (0, 0, 0, 0.55 * max(0.0, a)))
+                rect(ANCHO / 2 - ancho / 2, ALTO - 250, ancho, 44, (0, 0, 0, 0.32 * max(0.0, a)))
                 self.medio.centrado(texto, ANCHO / 2, ALTO - 242, (1, 1, 1, max(0.0, a)))
                 self.chico.centrado("Enter: saltar la narración", ANCHO / 2, ALTO - 202, (1, 1, 1, 0.6))
                 return
@@ -384,45 +380,47 @@ class Interfaz:
 
     # ------------------------------------------------------------------ HUD
     def tecla(self, letra, x, y, activa=True, w=34):
-        """Dibuja una tecla (para indicar qué pulsar)."""
-        rect(x, y + 3, w, 32, (0, 0, 0, 0.6))
-        rect(x, y, w, 32, (0.95, 0.95, 0.9, 1) if activa else (0.35, 0.35, 0.38, 0.9))
-        rect(x + 2, y + 2, w - 4, 28, (0.2, 0.2, 0.25, 1) if activa else (0.15, 0.15, 0.18, 0.9))
-        self.medio.centrado(letra, x + w / 2, y + 3, (1, 1, 1, 1) if activa else (0.5, 0.5, 0.5, 1))
+        """Tecla de contorno fino (minimalista)."""
+        rect(x, y, w, 30, (0, 0, 0, 0.35 if activa else 0.15))
+        c = (1, 1, 1, 0.9 if activa else 0.25)
+        rect(x, y, w, 1, c)
+        rect(x, y + 29, w, 1, c)
+        rect(x, y, 1, 30, c)
+        rect(x + w - 1, y, 1, 30, c)
+        self.chico.centrado(letra, x + w / 2, y + 5, (1, 1, 1, 1) if activa else (0.6, 0.6, 0.6, 0.6))
 
     def hud(self, partida, camaras, fps):
         j = partida.jugador
         mer = partida.rol == "comerciante"
         # panel superior izquierdo, compacto
-        panel(12, 10, 292, 96 if mer else 80, (1, 0.85, 0.4) if mer else (0.5, 0.85, 1.0))
+        panel(12, 10, 292, 98 if mer else 72, (1, 0.85, 0.4) if mer else (0.5, 0.85, 1.0))
         rol = "COMERCIANTE" if mer else "DETECTIVE"
-        self.medio.dibujar(f"{rol}", 22, 12, (1, 0.9, 0.55, 1) if mer else (0.55, 0.9, 1, 1))
+        self.chico.dibujar(f"{rol}", 22, 16, (1, 0.9, 0.55, 1) if mer else (0.55, 0.9, 1, 1))
         self.chico.dibujar(f"Noche {partida.ronda}/{reglas.RONDAS}", 214, 17, (1, 1, 1, 0.8))
         if mer:
-            circulo(32, 54, 8, (1.0, 0.8, 0.2, 1), 14)
-            barra(48, 46, 244, 16, partida.dinero / reglas.DEUDA, (1.0, 0.8, 0.2))
-            self.chico.centrado(f"${partida.dinero} / ${reglas.DEUDA}", 170, 45, (1, 1, 1, 1))
+            barra(48, 56, 244, 4, partida.dinero / reglas.DEUDA, (1.0, 0.8, 0.2), (1, 1, 1, 0.12))
+            self.chico.dibujar(f"${partida.dinero} / ${reglas.DEUDA}", 48, 34, (1, 1, 1, 0.95))
             for i, (k, col) in enumerate((("troncos", (0.7, 0.5, 0.3)), ("huesos", (0.9, 0.9, 0.8)),
                                           ("barro", (0.6, 0.4, 0.3)))):
                 x = 24 + i * 92
-                rect(x, 73, 14, 14, col + (1,))
-                self.chico.dibujar(f"{partida.inv[k]}  {k}", x + 20, 70, (1, 1, 1, 1))
+                circulo(x + 5, 80, 4, col + (1,), 10)
+                self.chico.dibujar(f"{partida.inv[k]} {k}", x + 14, 71, (1, 1, 1, 0.9))
         else:
-            barra(22, 46, 270, 16, partida.desmentidas / 3, (0.4, 0.9, 0.5))
-            self.chico.centrado(f"Pistas desmentidas  {partida.desmentidas} / 3", 157, 45, (1, 1, 1, 1))
+            barra(22, 56, 270, 4, partida.desmentidas / 3, (0.4, 0.9, 0.5), (1, 1, 1, 0.12))
+            self.chico.dibujar(f"Pistas desmentidas  {partida.desmentidas} / 3", 22, 34, (1, 1, 1, 0.95))
         # creencia colectiva (regla de tres)
         vistos = partida.tipos_vistos()
         x0 = ANCHO - 320
-        panel(x0 - 10, 10, 310, 96, (1.0, 0.45, 0.35))
-        self.medio.dibujar("La aldea cree...", x0, 12, (1, 0.6, 0.5, 1))
+        panel(x0 - 10, 10, 310, 98, (1.0, 0.45, 0.35))
+        self.chico.dibujar("LA ALDEA CREE...", x0, 16, (1, 0.6, 0.5, 1))
         for i, t in enumerate(reglas.TIPOS):
             col = (1.0, 0.45, 0.3, 1) if t in vistos else (0.3, 0.3, 0.3, 0.9)
-            rect(x0 + i * 98, 44, 90, 18, col)
-            self.chico.centrado(t, x0 + i * 98 + 45, 43, (1, 1, 1, 1))
+            circulo(x0 + i * 98 + 6, 54, 5, col if t in vistos else (1, 1, 1, 0.2), 10)
+            self.chico.dibujar(t, x0 + i * 98 + 16, 45, (1, 1, 1, 0.95 if t in vistos else 0.4))
         nc = partida.n_convencidos()
-        barra(x0, 72, 290, 14, nc / 3.0, (1.0, 0.4, 0.3))
-        self.chico.centrado(f"{nc} convencidos" + ("  ·  ¡LA ALDEA CREE!" if partida.colectiva() else "  (3 = toda la aldea)"),
-                            x0 + 145, 70, (1, 1, 1, 1))
+        barra(x0, 82, 290, 4, nc / 3.0, (1.0, 0.4, 0.3), (1, 1, 1, 0.12))
+        self.chico.dibujar(f"{nc} convencidos" + ("  ·  ¡LA ALDEA CREE!" if partida.colectiva() else "  (3 = toda la aldea)"),
+                            x0, 62, (1, 1, 1, 0.9))
         # teclas de fabricación (comerciante): se apagan si faltan insumos
         if mer:
             from . import reglas as R
@@ -458,8 +456,8 @@ class Interfaz:
         for texto, seg, col in reversed(partida.avisos):
             a = min(1.0, seg)
             w_ = self.chico.ancho(texto) + 28
-            rect(ANCHO / 2 - w_ / 2, y - 3, w_, 25, (0.04, 0.05, 0.08, 0.6 * a))
-            rect(ANCHO / 2 - w_ / 2, y - 3, 4, 25, (*col[:3], a))
+            rect(ANCHO / 2 - w_ / 2, y - 3, w_, 25, (0, 0, 0, 0.3 * a))
+            rect(ANCHO / 2 - w_ / 2, y + 21, w_, 1, (*col[:3], 0.7 * a))
             self.chico.centrado(texto, ANCHO / 2, y, (1, 1, 1, a))
             y -= 29
         self.chico.dibujar(f"{NOMBRES[camaras.modo]}  [F1 F2 F3 / C]   ·   {fps:.0f} FPS", 14, ALTO - 26,
@@ -554,19 +552,21 @@ class Interfaz:
         return sobre
 
     def pausa(self, t):
-        rect(0, 0, ANCHO, ALTO, (0, 0, 0, 0.6))
-        panel(ANCHO / 2 - 330, 110, 660, 500, (1, 0.85, 0.4), 0.85)
-        self.grande.centrado("PAUSA", ANCHO / 2, 128, (1, 0.9, 0.6, 1))
-        filas = [("WASD", "mover"), ("Shift", "correr"), ("Espacio", "saltar"), ("Ratón", "mirar (1ª y 2ª persona)"),
-                 ("F1 F2 F3 / C", "cámara: 1ª, 2ª (retrovisor), 3ª (dron)"), ("E", "acción: recoger, chisme, vender, interrogar, analizar"),
-                 ("Z X V", "dejar huella / aullido / destrozo (solo de noche)"), ("B", "botas veloces ($40)"),
-                 ("F7 F8 F9", "volumen de música / efectos / voces"), ("Enter", "saltar la narración")]
-        y = 215
+        rect(0, 0, ANCHO, ALTO, (0, 0, 0, 0.72))
+        self.grande.centrado("Pausa", ANCHO / 2, 110, (1, 0.93, 0.75, 1))
+        rect(ANCHO / 2 - 40, 190, 80, 1, (1, 0.85, 0.5, 0.7))
+        filas = [("WASD", "mover"), ("Shift", "correr"), ("Espacio", "saltar"), ("Ratón", "mirar"),
+                 ("F1  F2  F3", "primera, segunda y tercera persona"),
+                 ("E", "recoger · contar el chisme · vender · interrogar · analizar"),
+                 ("Z  X  V", "huella, aullido, destrozo (solo de noche)"), ("B", "botas veloces"),
+                 ("F7  F8  F9", "volumen de música, efectos y voces")]
+        y = 225
         for tecla, texto in filas:
-            self.tecla(tecla, ANCHO / 2 - 300, y - 2, True, max(60, int(self.medio.ancho(tecla)) + 24))
-            self.chico.dibujar(texto, ANCHO / 2 - 150, y + 6, (0.9, 0.92, 1, 1))
-            y += 38
-        self.medio.centrado("Esc: seguir jugando      M: menú principal", ANCHO / 2, 575, (1, 1, 1, 0.6 + 0.4 * math.sin(t * 3)))
+            self.chico.dibujar(tecla, ANCHO / 2 - 230, y, (1, 0.85, 0.5, 1))
+            self.chico.dibujar(texto, ANCHO / 2 - 90, y, (0.88, 0.9, 0.95, 0.9))
+            y += 32
+        self.chico.centrado("Esc  seguir jugando          M  menú principal", ANCHO / 2, 565,
+                            (1, 1, 1, 0.55 + 0.35 * math.sin(t * 3)))
 
     # ------------------------------------------------------------------ finales
     def final(self, partida):
