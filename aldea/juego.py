@@ -103,6 +103,22 @@ class Texto:
             glEnd()
 
 
+VENDEDORES = {   # puesto: ropa, pantalón, piel, pelo, tela, accesorios, escala
+    "puesto_fruta": ((0.35, 0.62, 0.32), (0.4, 0.3, 0.2), (0.90, 0.70, 0.52), (0.30, 0.18, 0.08),
+                     (0.9, 0.9, 0.85), ["acc_paja", "acc_delantal"], 1.0),
+    "puesto_pan": ((0.92, 0.88, 0.80), (0.4, 0.3, 0.25), (0.98, 0.80, 0.68), (0.55, 0.30, 0.12),
+                   (0.95, 0.95, 0.9), ["acc_gorro", "acc_delantal"], 1.05),
+    "puesto_telas": ((0.30, 0.45, 0.75), (0.25, 0.22, 0.35), (0.96, 0.78, 0.62), (0.15, 0.08, 0.05),
+                     (0.30, 0.45, 0.75), ["acc_pelo_largo", "acc_falda"], 0.98),
+    "puesto_herramientas": ((0.45, 0.32, 0.24), (0.2, 0.18, 0.18), (0.84, 0.64, 0.48), (0.1, 0.08, 0.07),
+                            (0.35, 0.25, 0.18), ["acc_barba", "acc_delantal"], 1.1),
+    "puesto_pescado": ((0.40, 0.58, 0.68), (0.25, 0.30, 0.40), (0.88, 0.68, 0.52), (0.5, 0.5, 0.52),
+                       (0.30, 0.50, 0.70), ["acc_gorro", "acc_barba"], 1.0),
+    "puesto_ceramica": ((0.72, 0.40, 0.22), (0.35, 0.25, 0.2), (0.90, 0.72, 0.58), (0.25, 0.15, 0.08),
+                        (0.72, 0.36, 0.20), ["acc_panuelo", "acc_falda"], 0.95),
+}
+
+
 class Aldeano(Personaje):
     """Aldeano que deambula por los caminos de la aldea (IA mínima por ahora)."""
 
@@ -152,23 +168,43 @@ class Juego:
         self.camara.dist = args.get('dist', self.camara.dist)
         self.camara.pitch = args.get('pitch', self.camara.pitch)
 
-        self.jugador = Personaje(args.get('x', 2.0), args.get('z', 7.0), ropa=(0.88, 0.5, 0.16), sombrero='copa')
+        Personaje.texturas = self.tex
+        self.jugador = Personaje(args.get('x', 2.0), args.get('z', 7.0), ropa=(0.88, 0.5, 0.16),
+                                 pantalon=(0.20, 0.22, 0.38), pelo=(0.30, 0.18, 0.08),
+                                 accesorios=["acc_copa"])
         self.camara.objetivo = [self.jugador.x, self.jugador.y + 1.2, self.jugador.z]
+        # Aldeanos que pasean (personalidades: miedoso, bromista, valiente, chismoso...)
         rng = random.Random(3)
         trajes = [
-            ((0.3, 0.45, 0.85), 'gorra', (0.15, 0.1, 0.06)),   # detective
-            ((0.78, 0.25, 0.28), None, (0.55, 0.3, 0.1)),
-            ((0.35, 0.65, 0.4), None, (0.1, 0.08, 0.06)),
-            ((0.85, 0.75, 0.3), None, (0.7, 0.55, 0.2)),
-            ((0.6, 0.35, 0.7), None, (0.2, 0.1, 0.05)),
-            ((0.45, 0.45, 0.5), None, (0.35, 0.2, 0.1)),
+            dict(ropa=(0.35, 0.40, 0.55), pantalon=(0.25, 0.25, 0.30), pelo=(0.08, 0.07, 0.07),
+                 tela=(0.45, 0.33, 0.22), accesorios=["acc_gorra", "acc_abrigo", "acc_lupa"]),   # detective
+            dict(ropa=(0.45, 0.72, 0.45), pantalon=(0.30, 0.30, 0.45), pelo=(0.85, 0.70, 0.30),
+                 tela=(0.30, 0.60, 0.90), accesorios=["acc_gorro", "acc_bufanda"], escala=0.97),   # miedoso
+            dict(ropa=(0.85, 0.25, 0.25), pantalon=(0.25, 0.40, 0.60), pelo=(0.35, 0.20, 0.10),
+                 tela=(0.95, 0.60, 0.15), accesorios=["acc_gorro"], escala=0.75),                  # bromista
+            dict(ropa=(0.50, 0.35, 0.25), pantalon=(0.20, 0.18, 0.18), pelo=(0.10, 0.08, 0.07),
+                 tela=(0.35, 0.25, 0.18), accesorios=["acc_barba", "acc_delantal"], escala=1.12),  # valiente
+            dict(ropa=(0.62, 0.35, 0.70), pantalon=(0.40, 0.20, 0.50), pelo=(0.20, 0.10, 0.06),
+                 tela=(0.95, 0.93, 0.88), accesorios=["acc_pelo_largo", "acc_falda", "acc_delantal"]),  # chismosa
+            dict(ropa=(0.55, 0.55, 0.60), pantalon=(0.35, 0.33, 0.40), pelo=(0.82, 0.82, 0.84),
+                 tela=(0.60, 0.30, 0.35), accesorios=["acc_panuelo", "acc_falda", "acc_baston"], escala=0.93),
+            dict(ropa=(0.80, 0.75, 0.55), pantalon=(0.25, 0.35, 0.60), pelo=(0.40, 0.25, 0.10),
+                 tela=(0.5, 0.4, 0.2), accesorios=["acc_paja", "acc_barba"], escala=1.05),         # granjero
         ]
         self.aldeanos = []
-        for i, (ropa, sombrero, pelo) in enumerate(trajes):
+        for i, traje in enumerate(trajes):
             px, pz = rng.choice(self.mundo.puntos_camino)
-            self.aldeanos.append(Aldeano(px, pz, ropa=ropa, sombrero=sombrero, pelo=pelo,
-                                         pantalon=(0.25 + 0.05 * i, 0.27, 0.35),
-                                         rng=random.Random(100 + i), velocidad=4.6))
+            self.aldeanos.append(Aldeano(px, pz, rng=random.Random(100 + i), **traje))
+        # Mercaderes: venden en sus puestos (el del Comerciante está vacío: por eso hace las mentiras)
+        self.vendedores = []
+        for m in self.mundo.mercaderes:
+            if m['jugador']:
+                continue
+            ropa, pant, piel, pelo, tela, acc, esc = VENDEDORES[m['puesto']]
+            v = Personaje(m['x'], m['z'], ropa=ropa, pantalon=pant, piel=piel, pelo=pelo, tela=tela,
+                          accesorios=acc, escala=esc)
+            v.yaw = m['yaw']
+            self.vendedores.append(v)
         self.tiempo = 0.0
         self.arrastrando = False
         self.corriendo = True
@@ -271,10 +307,10 @@ class Juego:
         self.ambiente.aplicar(self.mundo.antorchas, self.camara.objetivo, self.tiempo)
 
         self.mundo.dibujar()
-        for p in [self.jugador] + self.aldeanos:
+        for p in [self.jugador] + self.aldeanos + self.vendedores:
             p.sombra()
         glEnable(GL_TEXTURE_2D)
-        for p in [self.jugador] + self.aldeanos:
+        for p in [self.jugador] + self.aldeanos + self.vendedores:
             p.dibujar()
         self._llamas()
         self._interfaz()

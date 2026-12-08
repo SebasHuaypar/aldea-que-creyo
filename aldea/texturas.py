@@ -144,6 +144,34 @@ def hierba():
     return img
 
 
+def paja():
+    """Paja de techo y heno: vetas verticales con amarres horizontales."""
+    r, n = _azar(9), 32
+    paleta = [(214, 178, 84), (196, 160, 70), (228, 198, 112), (170, 134, 58)]
+    columnas = r.choice(4, size=n)
+    img = np.zeros((n, n, 3), dtype=np.uint8)
+    for x in range(n):
+        for y in range(n):
+            c = columnas[x] if r.random() < 0.7 else r.integers(0, 4)
+            img[y, x] = paleta[int(c)]
+    for y in (7, 15, 23, 31):  # amarres
+        img[y, :] = (140, 108, 44)
+    return img
+
+
+def abedul():
+    """Corteza blanca con marcas oscuras (abedul)."""
+    r, n = _azar(10), 32
+    img = np.full((n, n, 3), (232, 230, 222), dtype=np.uint8)
+    for _ in range(26):
+        y, x = int(r.integers(0, n)), int(r.integers(0, n - 6))
+        largo = int(r.integers(3, 7))
+        img[y, x:x + largo] = (44, 42, 40)
+    for _ in range(30):
+        img[int(r.integers(0, n)), int(r.integers(0, n))] = (190, 188, 180)
+    return img
+
+
 class Texturas:
     """Sube todas las texturas a la GPU. Requiere un contexto OpenGL activo."""
 
@@ -155,6 +183,8 @@ class Texturas:
         self.piedra = self._subir(piedra())
         self.corteza = self._subir(corteza())
         self.hojas = self._subir(hojas())
+        self.paja = self._subir(paja())
+        self.abedul = self._subir(abedul())
         self.hierba = self._subir(hierba(), repetir=False, mipmaps=False)
 
     @staticmethod
