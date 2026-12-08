@@ -223,7 +223,7 @@ class Interfaz:
                     sx, sy = pt(rc.x, rc.z)
                     if dentro(sx, sy):
                         circulo(sx, sy, 3.2, (*COLOR_RECURSO[rc.tipo], 1), 8)
-        for a in partida.aldeanos:
+        for a in partida.visibles():
             sx, sy = pt(a.x, a.z)
             if dentro(sx, sy):
                 col = (1.0, 0.3, 0.25, 1) if a.convencido else ((1, 0.85, 0.3, 1) if a.vistas_ids else (0.85, 0.85, 0.85, 1))
@@ -252,10 +252,11 @@ class Interfaz:
         """Cuadro superior central: qué hacer ahora + flecha hacia el objetivo."""
         texto, destino = partida.objetivo()
         fase = partida.fase_dia()
-        etiqueta = {"manana": "MAÑANA  ·  los aldeanos están trabajando fuera",
+        etiqueta = {"noche": "NOCHE  ·  los aldeanos duermen: nadie te ve",
+                    "manana": "MAÑANA  ·  los aldeanos salen a trabajar",
                     "regreso": "TARDE  ·  los aldeanos vuelven por los caminos",
-                    "plaza": "NOCHE  ·  los aldeanos se reúnen en la plaza"}[fase]
-        col = {"manana": (1.0, 0.9, 0.5, 1), "regreso": (1.0, 0.65, 0.35, 1), "plaza": (0.65, 0.75, 1.0, 1)}[fase]
+                    "plaza": "ANOCHECER  ·  los aldeanos se reúnen en la plaza"}[fase]
+        col = {"noche": (0.6, 0.7, 1.0, 1), "manana": (1.0, 0.9, 0.5, 1), "regreso": (1.0, 0.65, 0.35, 1), "plaza": (0.65, 0.75, 1.0, 1)}[fase]
         w = 600
         x0 = ANCHO / 2 - w / 2
         palabras, lineas, actual = texto.split(), [], ""
@@ -272,7 +273,7 @@ class Interfaz:
         # barra de la jornada con las tres fases
         f = partida.t / reglas.RONDA_SEG
         for (a, b, nombre) in reglas.FASES:
-            c = {"manana": (0.9, 0.75, 0.25), "regreso": (0.9, 0.5, 0.25), "plaza": (0.35, 0.4, 0.8)}[nombre]
+            c = {"noche": (0.2, 0.25, 0.55), "manana": (0.9, 0.75, 0.25), "regreso": (0.9, 0.5, 0.25), "plaza": (0.35, 0.4, 0.8)}[nombre]
             rect(x0 + 12 + a * (w - 24), 34, (min(b, 1.0) - a) * (w - 24) - 2, 6, (*c, 0.55))
         rect(x0 + 12 + f * (w - 24) - 1, 30, 3, 14, (1, 1, 1, 1))
         y = 46
@@ -300,7 +301,7 @@ class Interfaz:
     def etiquetas_aldeanos(self, partida, camaras):
         """Nombre y personalidad sobre cada aldeano cercano (para saber a quién hablarle)."""
         j = partida.jugador
-        for a in partida.aldeanos:
+        for a in partida.visibles():
             d2 = (a.x - j.x) ** 2 + (a.z - j.z) ** 2
             if d2 > 20 * 20:
                 continue
@@ -337,7 +338,7 @@ class Interfaz:
         if partida.transicion > 0:
             a = min(1.0, partida.transicion / 1.4)
             rect(0, 0, ANCHO, ALTO, (0, 0, 0, a))
-            self.grande.centrado(f"Día {partida.ronda}", ANCHO / 2, ALTO / 2 - 60, (1, 0.95, 0.8, a))
+            self.grande.centrado(f"Noche {partida.ronda}", ANCHO / 2, ALTO / 2 - 60, (1, 0.95, 0.8, a))
             if partida.ronda > 1:
                 if partida.rol == "comerciante":
                     r = f"Llevas ${partida.dinero} de ${reglas.DEUDA}  ·  {partida.n_convencidos()} aldeanos creen en la Bestia"
@@ -391,7 +392,7 @@ class Interfaz:
             from . import reglas as R
             x = 18
             for letra, tipo in (("Z", "huella"), ("X", "aullido"), ("V", "destrozo")):
-                ok = all(partida.inv[k] >= v for k, v in R.RECETAS[tipo].items())
+                ok = partida.fase_dia() == "noche" and all(partida.inv[k] >= v for k, v in R.RECETAS[tipo].items())
                 self.tecla(letra, x, ALTO - 78, ok)
                 self.chico.dibujar(tipo, x + 40, ALTO - 70, (1, 1, 1, 1) if ok else (0.55, 0.55, 0.55, 1))
                 x += 40 + self.chico.ancho(tipo) + 18
@@ -437,6 +438,8 @@ class Interfaz:
             if a:
                 if a.convencido and a.compras < 3:
                     return "E", f"vender amuleto a {a.nombre} (${partida.precio(a)})"
+                if not a.convencido:
+                    return "E", f"contarle el chisme a {a.nombre}"
                 return None, f"{a.nombre} ({reglas.PERSONALIDADES[a.personalidad]['texto']})"
         else:
             p = partida.pista_cercana()
@@ -451,7 +454,7 @@ class Interfaz:
     TARJETAS = (
         dict(rol="comerciante", titulo="COMERCIANTE", gancho="Inventa un monstruo. Véndeles el miedo.",
              color=(1.0, 0.8, 0.3), tecla="1",
-             puntos=("Fabrica huellas, aullidos y destrozos falsos", "Haz que la aldea crea en la Bestia",
+             puntos=("De noche, deja pistas falsas mientras duermen", "De día, cuéntales el chisme a los aldeanos",
                      "Véndeles amuletos y paga tu deuda")),
         dict(rol="detective", titulo="DETECTIVE", gancho="Todos creen en la Bestia. Tú no.",
              color=(0.5, 0.85, 1.0), tecla="2",

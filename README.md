@@ -20,18 +20,19 @@ Banderas útiles para pruebas: `--calidad baja|media|alta`, `--rol 1|2`, `--cama
 
 Un comerciante endeudado inventa una criatura, **la Bestia**, que no existe. Fabrica pistas falsas; si 3 aldeanos se convencen (o ven 3 tipos de pista), la aldea entera cree, y él les vende amuletos. Un detective intenta desmentir las pistas antes de la noche final.
 
-Cada ronda (3 en total, ~100 s) tiene tres fases, y la caja de objetivo (arriba al centro) te dice qué hacer con una flecha y la distancia:
+Cada ronda (3 en total, ~100 s) empieza **de noche** y tiene cuatro fases; la caja de objetivo (arriba al centro) te dice qué hacer con una flecha y la distancia:
 
-1. **Mañana:** los aldeanos trabajan fuera de la aldea (aserradero, cantera, campo, lago).
-2. **Tarde:** vuelven por los caminos de entrada y descubren las trampas/pistas que haya en el camino.
-3. **Noche:** se reúnen en la plaza: es el momento de vender (comerciante) o interrogar (detective).
+1. **Noche:** los aldeanos duermen dentro de sus casas. Es el único momento en que el comerciante puede dejar pistas falsas, porque nadie lo ve.
+2. **Mañana:** los aldeanos salen de sus casas por los caminos hacia sus trabajos (aserradero, cantera, campo, lago) y descubren las pistas que dejaste. El comerciante recoge insumos y **cuenta el chisme**.
+3. **Tarde:** vuelven por los mismos caminos y comentan lo que vieron.
+4. **Anochecer:** se reúnen en la plaza: es el momento de vender (comerciante) o interrogar (detective).
 
 Personalidades: miedoso (se convence con 1 pista), chismoso (cuenta todo), normal (2), valiente (3), bromista (no cree pero esparce el rumor).
 
 | Rol | Objetivo | Acciones |
 |---|---|---|
-| **Comerciante** | Reunir $280 antes de la noche 3 | **E** recoge insumos (troncos/huesos/barro), **Z** huella, **X** aullido, **V** destrozo, **E** sobre una pista del detective la refuerza (1 tronco), **E** junto a un convencido vende amuleto, **B** botas ($40) |
-| **Detective** | Desmentir 3 pistas falsas | Mantén **E** junto a una pista (8 s); **E** sobre un aldeano lo interroga y marca la pista que vio |
+| **Comerciante** | Reunir $280 antes de terminar la noche 3 | **E** recoge insumos (troncos/huesos/barro). **De noche:** **Z** huella, **X** aullido, **V** destrozo. **De día:** **E** junto a un aldeano le cuenta el chisme de una pista tuya (cuenta como si la hubiera visto, y la repite). **E** junto a un convencido vende amuleto. **E** sobre una pista que el detective analiza la refuerza (1 tronco). **B** botas ($40) |
+| **Detective** | Desmentir 3 pistas falsas | Recorre los caminos y busca pistas; mantén **E** junto a una pista (8 s) para desmentirla; **E** sobre un aldeano lo interroga y marca la pista que vio (ojo: si el comerciante le contó un chisme, también delata esa pista) |
 
 Finales: comerciante gana → la Bestia aparece sobre la muralla, se revela la verdad y su negocio se hunde; comerciante pierde → un acreedor encapuchado se lleva todo; detective gana → caso resuelto; detective pierde → aparece la Bestia.
 

@@ -458,7 +458,7 @@ class Juego:
         self.mundo.dibujar()
         gente = list(self.vendedores)
         if p:
-            gente += [j, p.ia] + p.aldeanos
+            gente += [j, p.ia] + p.visibles()
         for q in gente:
             q.sombra()
         glEnable(GL_TEXTURE_2D)
@@ -486,7 +486,7 @@ class Juego:
         glDepthMask(GL_FALSE)
         glBlendFunc(GL_SRC_ALPHA, GL_ONE)
         pulso = 0.75 + 0.25 * math.sin(self.tiempo * 4)
-        if p.fase_dia() == 'manana':
+        if p.fase_dia() == 'noche' and p.rol == 'comerciante':
             for (x, z) in p.mundo.entradas:
                 y = altura(x, z)
                 glColor4f(1.0, 0.85, 0.3, 0.30 * pulso)
@@ -599,7 +599,7 @@ class Juego:
             self.tarjeta = ui.menu(self.tiempo, self._raton_logico())
         else:
             p = self.partida
-            ui.burbujas(p.aldeanos + [p.ia], p)
+            ui.burbujas(p.visibles() + [p.ia], p)
             ui.etiquetas(p)
             ui.tick = self.tiempo
             if p.fase == 'jugando':
@@ -633,36 +633,40 @@ class Juego:
             pasos += 1
             if rol == 'comerciante':
                 destino = None
-                r = p.recurso_cercano()
-                if r:
+                if p.recurso_cercano():
                     p.interactuar()
                 lista = [x for x in p.recursos if x.activo]
-                necesita = p.inv['troncos'] < 3 or p.inv['barro'] < 1 or p.inv['huesos'] < 1
-                convencidos = [a for a in p.aldeanos if a.convencido and a.compras < 3 and
+                fase = p.fase_dia()
+                vivas = {x.tipo for x in p.activas()}
+                posibles = [t for t in reglas.TIPOS if t not in vivas and
+                            all(p.inv[k] >= v for k, v in reglas.RECETAS[t].items())]
+                visibles = p.visibles()
+                convencidos = [a for a in visibles if a.convencido and a.compras < 3 and
                                reglas.PERSONALIDADES[a.personalidad]['compra']]
-                if convencidos:
+                sin_oir = [a for a in visibles if not a.convencido and a.personalidad != 'bromista' and
+                           any(q.id not in a.vistas_ids for q in p.activas())]
+                if fase == 'noche' and posibles:
+                    ex, ez = min(p.mundo.entradas, key=lambda e: (e[0] - j.x) ** 2 + (e[1] - j.z) ** 2)
+                    destino = (ex, ez)
+                    if (ex - j.x) ** 2 + (ez - j.z) ** 2 < 25 and sig_pista <= 0:
+                        p.fabricar(posibles[0])
+                        sig_pista = 2.5
+                    sig_pista -= dt
+                elif convencidos:
                     c = min(convencidos, key=lambda a: (a.x - j.x) ** 2 + (a.z - j.z) ** 2)
                     destino = (c.x, c.z)
                     if p.cliente_cercano() is c:
                         p.interactuar()
-                elif necesita and lista:
+                elif sin_oir:
+                    c = min(sin_oir, key=lambda a: (a.x - j.x) ** 2 + (a.z - j.z) ** 2)
+                    destino = (c.x, c.z)
+                    if p.cliente_cercano() is c:
+                        p.interactuar()
+                elif lista:
                     falta = [x for x in lista if (x.tipo == 'huesos' and p.inv['huesos'] < 1) or
                              (x.tipo == 'barro' and p.inv['barro'] < 1) or (x.tipo == 'troncos' and p.inv['troncos'] < 3)]
                     r = min(falta or lista, key=lambda x: (x.x - j.x) ** 2 + (x.z - j.z) ** 2)
                     destino = (r.x, r.z)
-                else:
-                    c = min(p.aldeanos, key=lambda a: (a.x - j.x) ** 2 + (a.z - j.z) ** 2)
-                    destino = (c.x, c.z)
-                    sig_pista -= dt
-                    if (c.x - j.x) ** 2 + (c.z - j.z) ** 2 < 36 and sig_pista <= 0:
-                        for tipo in reglas.TIPOS:
-                            if len([x for x in p.activas() if x.tipo == tipo]) < 1 and \
-                                    all(p.inv[k] >= v for k, v in reglas.RECETAS[tipo].items()):
-                                p.fabricar(tipo)
-                                sig_pista = 3.0
-                                break
-                        else:
-                            sig_pista = 2.0
                 if destino:
                     dx, dz = destino[0] - j.x, destino[1] - j.z
                     d = math.hypot(dx, dz) or 1
