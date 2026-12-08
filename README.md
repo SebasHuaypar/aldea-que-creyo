@@ -23,3 +23,14 @@ Controles: `WASD` mover, `Q`/`E` o clic derecho + arrastrar para girar la cámar
 - Pendiente: sistema de creencia, evidencias, roles (comerciante y detective), las 3 noches, la Bestia y los finales.
 
 Documentos de diseño: [docs/mapa_y_escenas.md](docs/mapa_y_escenas.md).
+
+
+## Cómo se juega (primera versión jugable)
+
+- `python main.py` → menú. **1** = Comerciante, **2** = Detective.
+- Comerciante: recoge troncos/huesos/barro (**E**), fabrica pistas falsas (**Z** huella, **X** aullido, **V** destrozo),
+  deja que los aldeanos las vean y véndeles protección (**E** junto a un convencido). Paga la deuda ($260) antes de la noche 3.
+- Detective: mantén **E** junto a una pista (puntos rojos del minimapa) para desmentirla. Desmiente 3 antes de la noche final.
+- Cámaras: **F1** primera persona, **F2** segunda (retrovisor), **F3** tercera (dron), **C** alterna. WASD mueve; ratón mira (1ª/2ª), clic derecho o Q/R orbita (3ª).
+- Regenerar modelos y mapa en Blender: `blender -b -P blender/construir_mapa.py`.
+- Pruebas: `python main.py --bot 1` (el bot juega de comerciante) o `--bot 2` (detective).

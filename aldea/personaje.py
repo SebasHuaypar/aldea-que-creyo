@@ -36,14 +36,17 @@ class Personaje:
         self.modelos = {n: modelo.cargar(n, Personaje.texturas) for n in PARTES + tuple(self.accesorios)}
 
     # ------------------------------------------------------------------ lógica
-    def mover(self, dx, dz, dt, mundo, factor=1.0):
+    def mover(self, dx, dz, dt, mundo, factor=1.0, yaw=None):
         """Mueve en la dirección (dx, dz) (ya normalizada) y gira hacia ella."""
         self.tiempo += dt
         camina = abs(dx) + abs(dz) > 1e-4
+        if yaw is not None:                  # 1ª / 2ª persona: el cuerpo mira hacia donde apuntas
+            self.yaw = yaw
         if camina:
-            objetivo = math.degrees(math.atan2(dx, dz))
-            diff = (objetivo - self.yaw + 180) % 360 - 180
-            self.yaw += diff * min(1.0, dt * 12.0)
+            if yaw is None:
+                objetivo = math.degrees(math.atan2(dx, dz))
+                diff = (objetivo - self.yaw + 180) % 360 - 180
+                self.yaw += diff * min(1.0, dt * 12.0)
             v = self.velocidad * factor
             nx, nz = self.x + dx * v * dt, self.z + dz * v * dt
             self.x, self.z = mundo.resolver(nx, nz, self.RADIO)
@@ -68,7 +71,7 @@ class Personaje:
         glDisable(GL_BLEND)
         glEnable(GL_LIGHTING)
 
-    def dibujar(self):
+    def dibujar(self, primera_persona=False):
         t = self.tintes
         glPushMatrix()
         glTranslatef(self.x, self.y, self.z)
@@ -77,7 +80,8 @@ class Personaje:
         paso = math.sin(self.fase) * 38.0 * self.anim
         glTranslatef(0, 0.012 * math.sin(self.tiempo * 2.4), 0)
         self.modelos["personaje_torso"].dibujar(t)
-        self.modelos["personaje_cabeza"].dibujar(t)
+        if not primera_persona:
+            self.modelos["personaje_cabeza"].dibujar(t)
         for lado, ang in ((-1, paso), (1, -paso)):        # piernas
             glPushMatrix()
             glTranslatef(lado * 0.15, 0.78, 0)
@@ -85,12 +89,14 @@ class Personaje:
             self.modelos["personaje_pierna"].dibujar(t)
             glPopMatrix()
         for lado, ang in ((-1, -paso), (1, paso)):        # brazos
+            if primera_persona:
+                break
             glPushMatrix()
             glTranslatef(lado * 0.38, 1.28, 0)
             glRotatef(ang, 1, 0, 0)
             self.modelos["personaje_brazo"].dibujar(t)
             glPopMatrix()
-        for a in self.accesorios:
+        for a in ([] if primera_persona else self.accesorios):
             if a in EN_MANO:
                 glPushMatrix()
                 glTranslatef(*EN_MANO[a])
@@ -99,5 +105,28 @@ class Personaje:
             else:
                 self.modelos[a].dibujar(t)
         glPopMatrix()
+        glEnable(GL_TEXTURE_2D)
+        glColor3f(1, 1, 1)
+
+    def dibujar_brazos_vista(self):
+        """Brazos en primera persona: se dibujan pegados a la cámara (con el origen en el ojo)."""
+        t = self.tintes
+        paso = math.sin(self.fase) * 14.0 * self.anim
+        sube = abs(math.sin(self.fase)) * 0.03 * self.anim
+        for lado, ang in ((-1, paso), (1, -paso)):
+            glPushMatrix()
+            glTranslatef(lado * 0.27, -0.30 + sube, -0.55)
+            glRotatef(66 + ang, 1, 0, 0)
+            glRotatef(lado * -6, 0, 0, 1)
+            glScalef(0.8, 0.8, 0.8)
+            self.modelos["personaje_brazo"].dibujar(t)
+            glPopMatrix()
+        # herramienta en la mano derecha (lupa del detective, etc.)
+        if "acc_lupa" in self.accesorios:
+            glPushMatrix()
+            glTranslatef(0.3, -0.27, -0.88)
+            glRotatef(-20, 1, 0, 0)
+            self.modelos["acc_lupa"].dibujar(t)
+            glPopMatrix()
         glEnable(GL_TEXTURE_2D)
         glColor3f(1, 1, 1)

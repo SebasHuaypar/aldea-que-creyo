@@ -1,4 +1,4 @@
-"""Ventana, ciclo principal, cámara, entrada y dibujo de cada cuadro."""
+"""Ventana, ciclo principal, entrada y dibujo de cada cuadro."""
 import math
 import random
 import sys
@@ -6,102 +6,23 @@ import pygame
 from OpenGL.GL import (
     glViewport, glClear, glClearColor, glEnable, glDisable, glMatrixMode,
     glLoadIdentity, glShadeModel, glColorMaterial, glBlendFunc, glReadPixels,
-    glBindTexture, glGenTextures, glTexParameteri, glTexImage2D, glColor4f,
-    glColor3f, glBegin, glEnd, glVertex2f, glTexCoord2f, glOrtho, glPushMatrix,
-    glPopMatrix, glDepthMask,
+    glColor4f, glColor3f, glPushMatrix, glPopMatrix, glDepthMask, glTranslatef, glRotatef, glScalef,
     GL_COLOR_BUFFER_BIT, GL_DEPTH_BUFFER_BIT, GL_DEPTH_TEST, GL_LIGHTING,
     GL_COLOR_MATERIAL, GL_NORMALIZE, GL_TEXTURE_2D, GL_PROJECTION, GL_MODELVIEW,
     GL_SMOOTH, GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE, GL_BLEND, GL_SRC_ALPHA,
-    GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_RGB, GL_RGBA, GL_UNSIGNED_BYTE, GL_QUADS,
-    GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER, GL_LINEAR, GL_FALSE, GL_TRUE,
-    GL_FOG, GL_MULTISAMPLE,
+    GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_RGB, GL_UNSIGNED_BYTE, GL_FALSE, GL_TRUE, GL_MULTISAMPLE,
 )
-from OpenGL.GLU import gluPerspective, gluLookAt
+from OpenGL.GLU import gluPerspective
 
-from . import malla
+from . import malla, modelo, reglas
+from .camaras import Camaras, PRIMERA, SEGUNDA, TERCERA
 from .config import ANCHO, ALTO, FPS, VELOCIDAD_HORA
-from .luces import Ambiente, COLOR_FUEGO
+from .interfaz import Interfaz
+from .luces import Ambiente
 from .mundo import Mundo, altura
 from .personaje import Personaje
+from .reglas import Aldeano, Partida
 from .texturas import Texturas
-
-
-class Camara:
-    """Cámara orbital que sigue a un objetivo (estilo 3/4 de arriba, como la referencia)."""
-
-    def __init__(self):
-        self.yaw = 28.0
-        self.pitch = 40.0
-        self.dist = 30.0
-        self.objetivo = [0.0, 0.0, 0.0]
-        self.pos = [0.0, 10.0, 20.0]
-
-    def seguir(self, x, y, z, dt):
-        k = min(1.0, dt * 6.0)
-        self.objetivo[0] += (x - self.objetivo[0]) * k
-        self.objetivo[1] += (y + 1.2 - self.objetivo[1]) * k
-        self.objetivo[2] += (z - self.objetivo[2]) * k
-
-    def girar(self, d_yaw, d_pitch):
-        self.yaw = (self.yaw + d_yaw) % 360
-        self.pitch = max(15.0, min(78.0, self.pitch + d_pitch))
-
-    def acercar(self, d):
-        self.dist = max(8.0, min(48.0, self.dist - d))
-
-    def aplicar(self):
-        yaw, pitch = math.radians(self.yaw), math.radians(self.pitch)
-        ox = self.dist * math.cos(pitch) * math.sin(yaw)
-        oy = self.dist * math.sin(pitch)
-        oz = self.dist * math.cos(pitch) * math.cos(yaw)
-        cx, cy, cz = self.objetivo[0] + ox, self.objetivo[1] + oy, self.objetivo[2] + oz
-        cy = max(cy, altura(cx, cz) + 1.8)       # que la cámara no se hunda en una colina
-        self.pos = [cx, cy, cz]
-        gluLookAt(cx, cy, cz, *self.objetivo, 0, 1, 0)
-
-    def direccion_adelante(self):
-        """Vector (x, z) hacia donde mira la cámara en el plano del suelo."""
-        yaw = math.radians(self.yaw)
-        return -math.sin(yaw), -math.cos(yaw)
-
-
-class Texto:
-    """Texto de pantalla: se renderiza con pygame.font y se sube como textura."""
-
-    def __init__(self, fuente):
-        self.fuente = fuente
-        self.cache = {}
-
-    def _textura(self, texto):
-        if texto in self.cache:
-            return self.cache[texto]
-        sup = self.fuente.render(texto, True, (255, 255, 255))
-        datos = pygame.image.tostring(sup, "RGBA", True)
-        tex = glGenTextures(1)
-        glBindTexture(GL_TEXTURE_2D, tex)
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, sup.get_width(), sup.get_height(), 0,
-                     GL_RGBA, GL_UNSIGNED_BYTE, datos)
-        self.cache[texto] = (tex, sup.get_width(), sup.get_height())
-        return self.cache[texto]
-
-    def dibujar(self, texto, x, y, color=(1, 1, 1, 1)):
-        tex, w, h = self._textura(texto)
-        glBindTexture(GL_TEXTURE_2D, tex)
-        for (dx, dy, col) in ((2, 2, (0, 0, 0, 0.7)), (0, 0, color)):
-            glColor4f(*col)
-            glBegin(GL_QUADS)
-            glTexCoord2f(0, 1)
-            glVertex2f(x + dx, y + dy)
-            glTexCoord2f(1, 1)
-            glVertex2f(x + dx + w, y + dy)
-            glTexCoord2f(1, 0)
-            glVertex2f(x + dx + w, y + dy + h)
-            glTexCoord2f(0, 0)
-            glVertex2f(x + dx, y + dy + h)
-            glEnd()
-
 
 VENDEDORES = {   # puesto: ropa, pantalón, piel, pelo, tela, accesorios, escala
     "puesto_fruta": ((0.35, 0.62, 0.32), (0.4, 0.3, 0.2), (0.90, 0.70, 0.52), (0.30, 0.18, 0.08),
@@ -117,85 +38,71 @@ VENDEDORES = {   # puesto: ropa, pantalón, piel, pelo, tela, accesorios, escala
     "puesto_ceramica": ((0.72, 0.40, 0.22), (0.35, 0.25, 0.2), (0.90, 0.72, 0.58), (0.25, 0.15, 0.08),
                         (0.72, 0.36, 0.20), ["acc_panuelo", "acc_falda"], 0.95),
 }
-
-
-class Aldeano(Personaje):
-    """Aldeano que deambula por los caminos de la aldea (IA mínima por ahora)."""
-
-    def __init__(self, *args, rng, **kw):
-        super().__init__(*args, **kw)
-        self.rng = rng
-        self.destino = None
-        self.espera = rng.uniform(0.0, 3.0)
-        self.en_camino = 0.0
-
-    def pensar(self, dt, mundo):
-        if self.espera > 0:
-            self.espera -= dt
-            self.mover(0, 0, dt, mundo)
-            return
-        if self.destino is None:
-            px, pz = self.rng.choice(mundo.puntos_camino)
-            self.destino = (px + self.rng.uniform(-1, 1), pz + self.rng.uniform(-1, 1))
-            self.en_camino = 0.0
-        dx, dz = self.destino[0] - self.x, self.destino[1] - self.z
-        d = math.hypot(dx, dz)
-        self.en_camino += dt
-        if d < 0.7 or self.en_camino > 14.0:
-            self.destino = None
-            self.espera = self.rng.uniform(1.0, 4.5)
-            self.mover(0, 0, dt, mundo)
-        else:
-            self.mover(dx / d, dz / d, dt, mundo, factor=0.55)
+LOOK_COMERCIANTE = dict(ropa=(0.88, 0.5, 0.16), pantalon=(0.20, 0.22, 0.38), pelo=(0.30, 0.18, 0.08),
+                        tela=(0.5, 0.2, 0.2), accesorios=["acc_copa"])
+LOOK_DETECTIVE = dict(ropa=(0.35, 0.40, 0.55), pantalon=(0.25, 0.25, 0.30), pelo=(0.08, 0.07, 0.07),
+                      tela=(0.45, 0.33, 0.22), accesorios=["acc_gorra", "acc_abrigo", "acc_lupa"])
+ALDEANOS = [   # nombre, personalidad, aspecto
+    ("Tomás", "miedoso", dict(ropa=(0.45, 0.72, 0.45), pantalon=(0.30, 0.30, 0.45), pelo=(0.85, 0.70, 0.30),
+                              tela=(0.30, 0.60, 0.90), accesorios=["acc_gorro", "acc_bufanda"], escala=0.97)),
+    ("Pipo", "bromista", dict(ropa=(0.85, 0.25, 0.25), pantalon=(0.25, 0.40, 0.60), pelo=(0.35, 0.20, 0.10),
+                              tela=(0.95, 0.60, 0.15), accesorios=["acc_gorro"], escala=0.75)),
+    ("Bruno", "valiente", dict(ropa=(0.50, 0.35, 0.25), pantalon=(0.20, 0.18, 0.18), pelo=(0.10, 0.08, 0.07),
+                               tela=(0.35, 0.25, 0.18), accesorios=["acc_barba", "acc_delantal"], escala=1.12)),
+    ("Marta", "chismoso", dict(ropa=(0.62, 0.35, 0.70), pantalon=(0.40, 0.20, 0.50), pelo=(0.20, 0.10, 0.06),
+                               tela=(0.95, 0.93, 0.88), accesorios=["acc_pelo_largo", "acc_falda", "acc_delantal"])),
+    ("Rosa", "normal", dict(ropa=(0.55, 0.55, 0.60), pantalon=(0.35, 0.33, 0.40), pelo=(0.82, 0.82, 0.84),
+                            tela=(0.60, 0.30, 0.35), accesorios=["acc_panuelo", "acc_falda", "acc_baston"],
+                            escala=0.93)),
+    ("Caleb", "normal", dict(ropa=(0.80, 0.75, 0.55), pantalon=(0.25, 0.35, 0.60), pelo=(0.40, 0.25, 0.10),
+                             tela=(0.5, 0.4, 0.2), accesorios=["acc_paja", "acc_barba"], escala=1.05)),
+]
 
 
 class Juego:
     def __init__(self, args=None):
         args = args or {}
+        self.args = args
         pygame.init()
         self.captura = args.get('captura')
         self._abrir_ventana()
         pygame.display.set_caption("La Aldea Que Creyó")
         self.reloj = pygame.time.Clock()
-        self.texto = Texto(pygame.font.SysFont("segoeui,arial", 18))
+        self.ui = Interfaz()
         self._configurar_gl()
-
         self.tex = Texturas()
-        self.mundo = Mundo(self.tex)
-        self.ambiente = Ambiente(args.get('hora', 0.0))
-        self.camara = Camara()
-        self.camara.yaw = args.get('yaw', self.camara.yaw)
-        self.camara.dist = args.get('dist', self.camara.dist)
-        self.camara.pitch = args.get('pitch', self.camara.pitch)
-
         Personaje.texturas = self.tex
-        self.jugador = Personaje(args.get('x', 2.0), args.get('z', 7.0), ropa=(0.88, 0.5, 0.16),
-                                 pantalon=(0.20, 0.22, 0.38), pelo=(0.30, 0.18, 0.08),
-                                 accesorios=["acc_copa"])
-        self.camara.objetivo = [self.jugador.x, self.jugador.y + 1.2, self.jugador.z]
-        # Aldeanos que pasean (personalidades: miedoso, bromista, valiente, chismoso...)
-        rng = random.Random(3)
-        trajes = [
-            dict(ropa=(0.35, 0.40, 0.55), pantalon=(0.25, 0.25, 0.30), pelo=(0.08, 0.07, 0.07),
-                 tela=(0.45, 0.33, 0.22), accesorios=["acc_gorra", "acc_abrigo", "acc_lupa"]),   # detective
-            dict(ropa=(0.45, 0.72, 0.45), pantalon=(0.30, 0.30, 0.45), pelo=(0.85, 0.70, 0.30),
-                 tela=(0.30, 0.60, 0.90), accesorios=["acc_gorro", "acc_bufanda"], escala=0.97),   # miedoso
-            dict(ropa=(0.85, 0.25, 0.25), pantalon=(0.25, 0.40, 0.60), pelo=(0.35, 0.20, 0.10),
-                 tela=(0.95, 0.60, 0.15), accesorios=["acc_gorro"], escala=0.75),                  # bromista
-            dict(ropa=(0.50, 0.35, 0.25), pantalon=(0.20, 0.18, 0.18), pelo=(0.10, 0.08, 0.07),
-                 tela=(0.35, 0.25, 0.18), accesorios=["acc_barba", "acc_delantal"], escala=1.12),  # valiente
-            dict(ropa=(0.62, 0.35, 0.70), pantalon=(0.40, 0.20, 0.50), pelo=(0.20, 0.10, 0.06),
-                 tela=(0.95, 0.93, 0.88), accesorios=["acc_pelo_largo", "acc_falda", "acc_delantal"]),  # chismosa
-            dict(ropa=(0.55, 0.55, 0.60), pantalon=(0.35, 0.33, 0.40), pelo=(0.82, 0.82, 0.84),
-                 tela=(0.60, 0.30, 0.35), accesorios=["acc_panuelo", "acc_falda", "acc_baston"], escala=0.93),
-            dict(ropa=(0.80, 0.75, 0.55), pantalon=(0.25, 0.35, 0.60), pelo=(0.40, 0.25, 0.10),
-                 tela=(0.5, 0.4, 0.2), accesorios=["acc_paja", "acc_barba"], escala=1.05),         # granjero
-        ]
-        self.aldeanos = []
-        for i, traje in enumerate(trajes):
-            px, pz = rng.choice(self.mundo.puntos_camino)
-            self.aldeanos.append(Aldeano(px, pz, rng=random.Random(100 + i), **traje))
-        # Mercaderes: venden en sus puestos (el del Comerciante está vacío: por eso hace las mentiras)
+        self.mundo = Mundo(self.tex)
+        self.ambiente = Ambiente(args.get('hora', 0.5))
+        self.camaras = Camaras()
+        self.camaras.orbital.yaw = args.get('yaw', 28.0)
+        self.camaras.orbital.dist = args.get('dist', 22.0)
+        self.camaras.orbital.pitch = args.get('pitch', 50.0)
+        self.tiempo = 0.0
+        self.corriendo = True
+        self.arrastrando = False
+        self.estado = 'menu'
+        self.partida = None
+        self.vendedores = []
+        self.fps = 60.0
+        self.bestia_t = 0.0
+        self._preparar_vendedores()
+        rol = args.get('rol')
+        if rol or self.captura and args.get('camara'):
+            self.nueva_partida('detective' if rol == 2 else 'comerciante')
+            if 'camara' in args:
+                self.camaras.cambiar(int(args['camara']), self.partida.jugador)
+                self._capturar_raton()
+            if 'x' in args:
+                self.partida.jugador.x, self.partida.jugador.z = args['x'], args['z']
+        if args.get('final'):
+            self.nueva_partida('comerciante' if args['final'] < 3 else 'detective')
+            self.partida.terminar('gano' if int(args['final']) in (1, 3) else 'perdio', 'Prueba de final.')
+            self.partida.tiempo_final = args.get('tfinal', 12.0)
+            self.estado = 'jugando'
+
+    # ------------------------------------------------------------------ partida
+    def _preparar_vendedores(self):
         self.vendedores = []
         for m in self.mundo.mercaderes:
             if m['jugador']:
@@ -205,9 +112,37 @@ class Juego:
                           accesorios=acc, escala=esc)
             v.yaw = m['yaw']
             self.vendedores.append(v)
-        self.tiempo = 0.0
-        self.arrastrando = False
-        self.corriendo = True
+
+    def nueva_partida(self, rol):
+        rng = random.Random()
+        puesto = next(m for m in self.mundo.mercaderes if m['jugador'])
+        mi = LOOK_COMERCIANTE if rol == 'comerciante' else LOOK_DETECTIVE
+        otro = LOOK_DETECTIVE if rol == 'comerciante' else LOOK_COMERCIANTE
+        jugador = Personaje(2.0, 8.0, **mi)
+        jugador.yaw = 180.0
+        ia = Aldeano(-14.0, 16.0, rng=random.Random(5), nombre="Rival", **otro)
+        if rol == 'detective':
+            ia.x, ia.z = puesto['x'], puesto['z']
+        aldeanos = []
+        for i, (nombre, pers, look) in enumerate(ALDEANOS):
+            px, pz = rng.choice(self.mundo.puntos_camino)
+            aldeanos.append(Aldeano(px, pz, rng=random.Random(100 + i), nombre=nombre, personalidad=pers, **look))
+        self.partida = Partida(rol, self.mundo, jugador, ia, aldeanos, rng)
+        self.camaras.yaw = jugador.yaw
+        self.camaras.pitch = 0.0
+        self.camaras.modo = TERCERA
+        self.camaras.orbital.objetivo[:] = [jugador.x, jugador.y + 1.2, jugador.z]
+        self.estado = 'jugando'
+        self.bestia_t = 0.0
+        self._capturar_raton()
+
+    def _capturar_raton(self):
+        capturar = self.estado == 'jugando' and self.camaras.necesita_raton_capturado() \
+            and self.partida and self.partida.fase == 'jugando' and not self.captura
+        pygame.event.set_grab(bool(capturar))
+        pygame.mouse.set_visible(not capturar)
+        if capturar:
+            pygame.mouse.get_rel()
 
     # ------------------------------------------------------------------ inicio
     def _abrir_ventana(self):
@@ -237,59 +172,141 @@ class Juego:
 
     # ------------------------------------------------------------------ bucle
     def ejecutar(self):
+        if self.args.get('bot'):
+            return self._simular_bot()
         cuadros = 0
         while self.corriendo:
             dt = min(self.reloj.tick(FPS) / 1000.0, 0.05)
+            self.fps = self.fps * 0.95 + (1.0 / max(dt, 1e-3)) * 0.05
             self._eventos()
             self._actualizar(dt)
             self._dibujar()
             pygame.display.flip()
             cuadros += 1
-            if self.captura and cuadros >= 6:
+            if self.captura and cuadros >= self.args.get('cuadros', 6):
                 self._guardar_captura(self.captura)
                 break
         pygame.quit()
 
     def _eventos(self):
+        p = self.partida
         for e in pygame.event.get():
             if e.type == pygame.QUIT:
                 self.corriendo = False
             elif e.type == pygame.KEYDOWN:
-                if e.key == pygame.K_ESCAPE:
-                    self.corriendo = False
-                elif e.key == pygame.K_t:
-                    self.ambiente.siguiente_hora()
-                elif e.key == pygame.K_F12:
-                    self._guardar_captura("captura.png")
-            elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 3:
+                self._tecla(e.key)
+            elif self.estado == 'jugando' and e.type == pygame.MOUSEBUTTONDOWN and e.button == 3:
                 self.arrastrando = True
             elif e.type == pygame.MOUSEBUTTONUP and e.button == 3:
                 self.arrastrando = False
-            elif e.type == pygame.MOUSEMOTION and self.arrastrando:
-                self.camara.girar(-e.rel[0] * 0.35, e.rel[1] * 0.25)
-            elif e.type == pygame.MOUSEWHEEL:
-                self.camara.acercar(e.y * 1.6)
+            elif e.type == pygame.MOUSEMOTION:
+                if self.estado == 'jugando' and self.camaras.necesita_raton_capturado() and p.fase == 'jugando':
+                    self.camaras.mirar(*e.rel)
+                elif self.arrastrando:
+                    self.camaras.orbital.girar(-e.rel[0] * 0.35, e.rel[1] * 0.25)
+            elif e.type == pygame.MOUSEWHEEL and self.camaras.modo == TERCERA:
+                self.camaras.orbital.acercar(e.y * 1.6)
+
+    def _tecla(self, k):
+        p = self.partida
+        if k == pygame.K_ESCAPE:
+            if self.estado == 'menu':
+                self.corriendo = False
+            else:
+                self.estado = 'menu'
+                self._capturar_raton()
+            return
+        if k == pygame.K_F12:
+            self._guardar_captura("captura.png")
+        if self.estado == 'menu':
+            if k in (pygame.K_1, pygame.K_KP1):
+                self.nueva_partida('comerciante')
+            elif k in (pygame.K_2, pygame.K_KP2):
+                self.nueva_partida('detective')
+            return
+        if k in (pygame.K_F1, pygame.K_F2, pygame.K_F3):
+            self.camaras.cambiar({pygame.K_F1: PRIMERA, pygame.K_F2: SEGUNDA, pygame.K_F3: TERCERA}[k], p.jugador)
+            self._capturar_raton()
+        elif k == pygame.K_c:
+            self.camaras.siguiente(p.jugador)
+            self._capturar_raton()
+        elif p.fase != 'jugando':
+            if k == pygame.K_RETURN and p.tiempo_final > 6:
+                self.estado = 'menu'
+                self._capturar_raton()
+        elif k == pygame.K_e:
+            p.interactuar()
+        elif k == pygame.K_z:
+            p.fabricar('huella')
+        elif k == pygame.K_x:
+            p.fabricar('aullido')
+        elif k == pygame.K_v:
+            p.fabricar('destrozo')
+        elif k == pygame.K_b:
+            p.comprar_botas()
 
     def _actualizar(self, dt):
         self.tiempo += dt
+        if self.estado == 'menu':
+            c = self.camaras.orbital
+            c.yaw = (c.yaw + 7 * dt) % 360
+            c.pitch, c.dist = 32.0, 34.0
+            c.objetivo[:] = [0.0, 2.0, -4.0]
+            for v in self.vendedores:
+                v.tiempo += dt
+            self.ambiente.hora = 0.5
+            return
+        p = self.partida
         teclas = pygame.key.get_pressed()
-        if teclas[pygame.K_q]:
-            self.camara.girar(-70 * dt, 0)
-        if teclas[pygame.K_e]:
-            self.camara.girar(70 * dt, 0)
-        adelante = (teclas[pygame.K_w] or teclas[pygame.K_UP]) - (teclas[pygame.K_s] or teclas[pygame.K_DOWN])
-        lado = (teclas[pygame.K_d] or teclas[pygame.K_RIGHT]) - (teclas[pygame.K_a] or teclas[pygame.K_LEFT])
-        fx, fz = self.camara.direccion_adelante()
-        rx, rz = -fz, fx
-        dx, dz = fx * adelante + rx * lado, fz * adelante + rz * lado
-        largo = math.hypot(dx, dz)
-        if largo > 0:
-            dx, dz = dx / largo, dz / largo
-        self.jugador.mover(dx, dz, dt, self.mundo)
-        for a in self.aldeanos:
-            a.pensar(dt, self.mundo)
-        self.camara.seguir(self.jugador.x, self.jugador.y, self.jugador.z, dt)
-        self.ambiente.actualizar(dt, VELOCIDAD_HORA)
+        j = p.jugador
+        if p.fase == 'jugando':
+            if self.camaras.modo == TERCERA:
+                if teclas[pygame.K_q]:
+                    self.camaras.orbital.girar(-70 * dt, 0)
+                if teclas[pygame.K_r]:
+                    self.camaras.orbital.girar(70 * dt, 0)
+            adelante = teclas[pygame.K_w] - teclas[pygame.K_s]
+            lado = teclas[pygame.K_d] - teclas[pygame.K_a]
+            (fx, fz), (rx, rz) = self.camaras.vectores_movimiento()
+            dx, dz = fx * adelante + rx * lado, fz * adelante + rz * lado
+            largo = math.hypot(dx, dz)
+            if largo > 0:
+                dx, dz = dx / largo, dz / largo
+            orientar = self.camaras.yaw if self.camaras.modo != TERCERA else None
+            correr = 1.0 + 0.0 * teclas[pygame.K_LSHIFT]
+            j.mover(dx, dz, dt, self.mundo, factor=correr, yaw=orientar)
+            if self.camaras.modo != TERCERA:
+                self.camaras.yaw = self.camaras.yaw % 360
+        else:
+            j.mover(0, 0, dt, self.mundo)
+        manteniendo = bool(teclas[pygame.K_e])
+        p.actualizar(dt, manteniendo)
+        for v in self.vendedores:
+            v.tiempo += dt
+        self.camaras.actualizar(j, dt)
+        # hora del día según la ronda
+        if p.fase == 'jugando':
+            self.ambiente.hora = p.hora_ambiente()
+        else:
+            self.ambiente.hora = 1.0 if (p.fase == 'gano') == (p.rol == 'comerciante') and not \
+                (p.rol == 'comerciante' and p.fase == 'perdio') else 0.5
+            if p.rol == 'comerciante' and p.fase == 'perdio':
+                self.ambiente.hora = 0.5
+            if p.rol == 'detective' and p.fase == 'perdio':
+                self.ambiente.hora = 1.0
+            if p.rol == 'detective' and p.fase == 'gano':
+                self.ambiente.hora = 0.0
+            self.bestia_t += dt
+            if p.tiempo_final < 0.1:
+                self.camaras.modo = TERCERA
+                self._capturar_raton()
+            o = self.camaras.orbital
+            o.objetivo[0] += (0 - o.objetivo[0]) * min(1, dt * 1.2)
+            o.objetivo[1] += (8 - o.objetivo[1]) * min(1, dt * 1.2)
+            o.objetivo[2] += (-24 - o.objetivo[2]) * min(1, dt * 1.2)
+            o.dist += (44 - o.dist) * min(1, dt)
+            o.pitch += (24 - o.pitch) * min(1, dt)
+            o.yaw += ((0 if o.yaw < 180 else 360) - o.yaw) * min(1, dt)
 
     # ------------------------------------------------------------------ dibujo
     def _dibujar(self):
@@ -300,22 +317,93 @@ class Juego:
 
         glMatrixMode(GL_PROJECTION)
         glLoadIdentity()
-        gluPerspective(45.0, ANCHO / ALTO, 0.5, 300.0)
+        gluPerspective(60.0 if self.camaras.modo == PRIMERA and self.estado == 'jugando' else 45.0,
+                       ANCHO / ALTO, 0.12, 300.0)
         glMatrixMode(GL_MODELVIEW)
         glLoadIdentity()
-        self.camara.aplicar()
-        self.ambiente.aplicar(self.mundo.antorchas, self.camara.objetivo, self.tiempo)
+        p = self.partida
+        j = p.jugador if p else None
+        fp = bool(self.estado == 'jugando' and self.camaras.modo == PRIMERA)
+        if self.estado == 'jugando':
+            self.camaras.aplicar(j)
+            foco = [j.x, j.y, j.z]
+        else:
+            self.camaras.orbital.aplicar()
+            foco = self.camaras.orbital.objetivo
+        self.ui.guardar_matrices()
+        self.ambiente.aplicar(self.mundo.antorchas, foco, self.tiempo)
 
         self.mundo.dibujar()
-        for p in [self.jugador] + self.aldeanos + self.vendedores:
-            p.sombra()
+        gente = list(self.vendedores)
+        if p:
+            gente += [j, p.ia] + p.aldeanos
+        for q in gente:
+            q.sombra()
         glEnable(GL_TEXTURE_2D)
-        for p in [self.jugador] + self.aldeanos + self.vendedores:
-            p.dibujar()
-        self._llamas()
+        for q in gente:
+            q.dibujar(primera_persona=(q is j and fp))
+        if p:
+            self._objetos_del_juego(p)
+        self._llamas(foco)
+        if self.estado == 'jugando' and p.fase != 'jugando':
+            self._escena_final(p)
+        if fp and p.fase == 'jugando':
+            glClear(GL_DEPTH_BUFFER_BIT)
+            glLoadIdentity()
+            j.dibujar_brazos_vista()
         self._interfaz()
 
-    def _llamas(self):
+    def _objetos_del_juego(self, p):
+        for r in p.recursos:
+            if not r.activo:
+                continue
+            glPushMatrix()
+            glTranslatef(r.x, r.y + 0.05 + 0.04 * math.sin(self.tiempo * 2 + r.x), r.z)
+            glRotatef(self.tiempo * 25 + r.z * 40, 0, 1, 0)
+            modelo.cargar(reglas.MODELO_RECURSO[r.tipo], self.tex).dibujar()
+            glPopMatrix()
+        for q in p.pistas:
+            glPushMatrix()
+            glTranslatef(q.x, q.y + 0.04, q.z)
+            glRotatef((q.id * 67) % 360, 0, 1, 0)
+            modelo.cargar(reglas.MODELO_PISTA[q.tipo], self.tex).dibujar()
+            if q.falsa:
+                glTranslatef(0, 0.3 * math.sin(self.tiempo * 3) + 0.2, 0)
+                modelo.cargar("marca_falsa", self.tex).dibujar()
+            glPopMatrix()
+
+    def _escena_final(self, p):
+        """Silueta de la Bestia sobre la muralla, o el acreedor encapuchado."""
+        mercader = p.rol == 'comerciante'
+        if (mercader and p.fase == 'gano') or (not mercader and p.fase == 'perdio'):
+            k = min(1.0, self.bestia_t / 4.0)
+            # resplandor rojizo detrás de la muralla (las antorchas del truco)
+            glDisable(GL_LIGHTING)
+            glDisable(GL_TEXTURE_2D)
+            glEnable(GL_BLEND)
+            glDepthMask(GL_FALSE)
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE)
+            glColor4f(0.9, 0.25, 0.08, 0.16 * k)
+            malla.esfera(0, altura(0, -46) + 8, -48, 17 * k + 1, cortes=12, bandas=8)
+            glDepthMask(GL_TRUE)
+            glDisable(GL_BLEND)
+            glEnable(GL_LIGHTING)
+            glEnable(GL_TEXTURE_2D)
+            glPushMatrix()
+            glTranslatef(0, altura(0, -36) - 1.0 + 0.3 * math.sin(self.tiempo * 0.8), -36)
+            glScalef(k * 1.5, k * 1.5, k * 1.5)
+            modelo.cargar("bestia", self.tex).dibujar()
+            glPopMatrix()
+        elif mercader and p.fase == 'perdio':
+            j = p.jugador
+            glPushMatrix()
+            glTranslatef(j.x - math.sin(math.radians(j.yaw)) * 2.4, j.y, j.z - math.cos(math.radians(j.yaw)) * 2.4)
+            glRotatef(j.yaw, 0, 1, 0)
+            glScalef(1.15, 1.15, 1.15)
+            modelo.cargar("encapuchado", self.tex).dibujar()
+            glPopMatrix()
+
+    def _llamas(self, foco):
         """Llamas de las antorchas (brillan sin recibir luz)."""
         k = self.ambiente.factor_noche()
         if k <= 0.01:
@@ -325,7 +413,7 @@ class Juego:
         glEnable(GL_BLEND)
         glDepthMask(GL_FALSE)
         for i, (x, y, z) in enumerate(self.mundo.antorchas):
-            if abs(x - self.camara.objetivo[0]) > 45 or abs(z - self.camara.objetivo[2]) > 45:
+            if abs(x - foco[0]) > 45 or abs(z - foco[2]) > 45:
                 continue
             f = 0.85 + 0.15 * math.sin(self.tiempo * 11 + i * 1.7)
             glBlendFunc(GL_SRC_ALPHA, GL_ONE)
@@ -341,30 +429,19 @@ class Juego:
         glColor3f(1, 1, 1)
 
     def _interfaz(self):
-        glMatrixMode(GL_PROJECTION)
-        glPushMatrix()
-        glLoadIdentity()
-        glOrtho(0, ANCHO, ALTO, 0, -1, 1)
-        glMatrixMode(GL_MODELVIEW)
-        glPushMatrix()
-        glLoadIdentity()
-        glDisable(GL_DEPTH_TEST)
-        glDisable(GL_LIGHTING)
-        glDisable(GL_FOG)
-        glEnable(GL_TEXTURE_2D)
-        glEnable(GL_BLEND)
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
-        self.texto.dibujar("WASD mover  |  Q/E o clic derecho: girar cámara  |  rueda: zoom  |  T: hora  |  Esc: salir",
-                           14, 12, (1, 1, 1, 0.92))
-        glDisable(GL_BLEND)
-        glEnable(GL_FOG)
-        glEnable(GL_LIGHTING)
-        glEnable(GL_DEPTH_TEST)
-        glColor3f(1, 1, 1)
-        glPopMatrix()
-        glMatrixMode(GL_PROJECTION)
-        glPopMatrix()
-        glMatrixMode(GL_MODELVIEW)
+        ui = self.ui
+        ui.inicio()
+        if self.estado == 'menu':
+            ui.menu(self.tiempo)
+        else:
+            p = self.partida
+            ui.burbujas(p.aldeanos + [p.ia], p)
+            ui.etiquetas(p)
+            if p.fase == 'jugando':
+                ui.hud(p, self.camaras, self.fps)
+            else:
+                ui.final(p)
+        ui.fin()
 
     def _guardar_captura(self, ruta):
         from PIL import Image
@@ -373,20 +450,86 @@ class Juego:
             Image.FLIP_TOP_BOTTOM).save(ruta)
         print("captura guardada en", ruta)
 
+    # ------------------------------------------------------------------ pruebas automáticas
+    def _simular_bot(self):
+        """Juega solo (sin dibujar) para comprobar que el juego se puede ganar: --bot [comerciante|detective]."""
+        rol = 'detective' if self.args.get('bot') == 2 else 'comerciante'
+        self.nueva_partida(rol)
+        p = self.partida
+        j = p.jugador
+        dt = 1 / 30
+        objetivo = None
+        sig_pista = 0.0
+        pasos = 0
+        while p.fase == 'jugando' and pasos < 30 * 300:
+            pasos += 1
+            if rol == 'comerciante':
+                destino = None
+                r = p.recurso_cercano()
+                if r:
+                    p.interactuar()
+                lista = [x for x in p.recursos if x.activo]
+                necesita = p.inv['troncos'] < 3 or p.inv['barro'] < 1 or p.inv['huesos'] < 1
+                convencidos = [a for a in p.aldeanos if a.convencido and a.compras < 3 and
+                               reglas.PERSONALIDADES[a.personalidad]['compra']]
+                if convencidos:
+                    c = min(convencidos, key=lambda a: (a.x - j.x) ** 2 + (a.z - j.z) ** 2)
+                    destino = (c.x, c.z)
+                    if p.cliente_cercano() is c:
+                        p.interactuar()
+                elif necesita and lista:
+                    r = min(lista, key=lambda x: (x.x - j.x) ** 2 + (x.z - j.z) ** 2)
+                    destino = (r.x, r.z)
+                else:
+                    c = min(p.aldeanos, key=lambda a: (a.x - j.x) ** 2 + (a.z - j.z) ** 2)
+                    destino = (c.x, c.z)
+                    sig_pista -= dt
+                    if (c.x - j.x) ** 2 + (c.z - j.z) ** 2 < 36 and sig_pista <= 0:
+                        for tipo in reglas.TIPOS:
+                            if len([x for x in p.activas() if x.tipo == tipo]) < 1 and \
+                                    all(p.inv[k] >= v for k, v in reglas.RECETAS[tipo].items()):
+                                p.fabricar(tipo)
+                                sig_pista = 3.0
+                                break
+                        else:
+                            sig_pista = 2.0
+                if destino:
+                    dx, dz = destino[0] - j.x, destino[1] - j.z
+                    d = math.hypot(dx, dz) or 1
+                    j.mover(dx / d * (d > 1.6), dz / d * (d > 1.6), dt, self.mundo)
+                if p.dinero >= 40 and not p.botas:
+                    p.comprar_botas()
+            else:
+                vivas = p.activas()
+                if vivas:
+                    q = min(vivas, key=lambda x: (x.x - j.x) ** 2 + (x.z - j.z) ** 2)
+                    dx, dz = q.x - j.x, q.z - j.z
+                    d = math.hypot(dx, dz) or 1
+                    j.mover(dx / d * (d > 1.2), dz / d * (d > 1.2), dt, self.mundo)
+            p.actualizar(dt, True)
+        print(f"BOT {rol}: {p.fase} - {p.razon}  (t={pasos * dt:.0f}s, ronda {p.ronda}, dinero {p.dinero}, "
+              f"desmentidas {p.desmentidas}, convencidos {p.n_convencidos()})")
+        pygame.quit()
+
 
 def leer_argumentos(argv):
-    """--captura archivo.png [--hora 0..1] [--yaw g] [--dist m] [--pitch g] [--x m] [--z m] (para pruebas)."""
+    """Banderas de prueba: --captura f.png --hora h --yaw g --dist m --pitch g --x m --z m
+    --camara 1|2|3 --rol 1|2 --final 1..4 --bot 1|2"""
     args, i = {}, 0
     while i < len(argv):
         clave = argv[i]
         if clave == '--captura':
             args['captura'] = argv[i + 1]
-        elif clave in ('--hora', '--yaw', '--dist', '--pitch', '--x', '--z'):
+        elif clave in ('--hora', '--yaw', '--dist', '--pitch', '--x', '--z', '--camara', '--rol',
+                       '--final', '--bot', '--cuadros', '--tfinal'):
             args[clave[2:]] = float(argv[i + 1])
         else:
             i += 1
             continue
         i += 2
+    for k in ('camara', 'rol', 'final', 'bot'):
+        if k in args:
+            args[k] = int(args[k])
     return args
 
 
