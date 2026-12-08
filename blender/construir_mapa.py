@@ -5,5 +5,6 @@ import generar_modelos, mapa, bpy
 generar_modelos.todo()
 mapa.construir()
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(mapa.RAIZ, "blender", "aldea_mapa.blend"), copy=True)
-mapa.renderizar()
+if 'sinrender' not in sys.argv:
+    mapa.renderizar()
 mapa.exportar()

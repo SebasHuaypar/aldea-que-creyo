@@ -20,9 +20,12 @@ PERSONALIDADES = {   # umbral = cuántas pistas distintas hacen falta para conve
     "bromista": dict(umbral=99, contagia=1.0, compra=False, texto="Bromista: no cree, pero lo propaga"),
     "normal": dict(umbral=2, contagia=0.6, compra=True, texto="Aldeano: se convence con 2 pistas"),
 }
-RONDA_SEG = 90.0
+RONDA_SEG = 100.0
+FASES = ((0.0, 0.42, "manana"), (0.42, 0.64, "regreso"), (0.64, 1.01, "plaza"))
+PLAZA_SPOTS = [(0, 3.5), (4.5, 5), (-4.5, 5), (7, -2), (-7, -2), (0, -9), (3.5, -14), (-3.5, -19),
+               (2, -23), (-14, 5), (-11.5, 8), (11.5, 7), (8, 11), (-8, 11), (0, 13)]
 RONDAS = 3
-DEUDA = 260
+DEUDA = 320
 VISION = 5.0
 ALCANCE = 2.6
 
@@ -38,6 +41,7 @@ class Pista:
         self.falsa = False          # desmentida por el detective
         self.progreso = 0.0         # análisis del detective (0..1)
         self.edad = 0.0
+        self.revelada = False       # (detective) ya fue descubierta en el mapa
 
 
 class Recurso:
@@ -49,7 +53,7 @@ class Recurso:
 
 
 class Aldeano(Personaje):
-    """Aldeano con personalidad que deambula, ve pistas y se las cuenta a otros."""
+    """Aldeano con personalidad y rutina diaria: trabaja fuera, vuelve por el camino y se reúne en la plaza."""
 
     def __init__(self, *args, rng, nombre="Aldeano", personalidad="normal", **kw):
         super().__init__(*args, **kw)
@@ -63,6 +67,14 @@ class Aldeano(Personaje):
         self.compras = 0
         self.enfriamiento = 0.0
         self.burbuja = ("", 0.0)
+        self.interrogado = False
+        # rutina
+        self.trabajo = None         # nombre del lugar de trabajo
+        self.puestos = []           # sitios donde se queda trabajando
+        self.ruta_vuelta = []       # camino de regreso a la aldea
+        self.ruta_i = 0
+        self.modo = "trabajo"       # trabajo | vuelta | plaza
+        self.sale_en = 0.0
 
     def decir(self, texto, seg=2.5):
         self.burbuja = (texto, seg)
@@ -72,15 +84,31 @@ class Aldeano(Personaje):
         if t > 0:
             self.burbuja = (txt, t - dt)
         self.enfriamiento = max(0.0, self.enfriamiento - dt)
+        if self.modo == "vuelta" and self.ruta_vuelta:
+            if self.ruta_i >= len(self.ruta_vuelta):
+                self.modo, self.destino, self.espera = "plaza", None, self.rng.uniform(0.5, 3.0)
+                return
+            px, pz = self.ruta_vuelta[self.ruta_i]
+            dx, dz = px - self.x, pz - self.z
+            d = math.hypot(dx, dz)
+            if d < 1.6:
+                self.ruta_i += 1
+            else:
+                self.mover(dx / d, dz / d, dt, mundo, factor=0.85)
+            return
         if self.espera > 0:
             self.espera -= dt
             self.mover(0, 0, dt, mundo)
             return
         if self.destino is None:
-            px, pz = self.rng.choice(mundo.puntos_camino)
-            self.destino = (px + self.rng.uniform(-1, 1), pz + self.rng.uniform(-1, 1))
+            if self.modo == "trabajo" and self.puestos:
+                px, pz = self.rng.choice(self.puestos)
+                self.destino = (px + self.rng.uniform(-1.5, 1.5), pz + self.rng.uniform(-1.5, 1.5))
+            else:
+                px, pz = self.rng.choice(PLAZA_SPOTS)
+                self.destino = (px + self.rng.uniform(-1.5, 1.5), pz + self.rng.uniform(-1.5, 1.5))
             self.en_camino = 0.0
-        self.ir_hacia(self.destino, dt, mundo, 0.55)
+        self.ir_hacia(self.destino, dt, mundo, 0.6)
 
     def ir_hacia(self, destino, dt, mundo, factor):
         dx, dz = destino[0] - self.x, destino[1] - self.z
@@ -88,11 +116,21 @@ class Aldeano(Personaje):
         self.en_camino += dt
         if d < 0.7 or self.en_camino > 14.0:
             self.destino = None
-            self.espera = self.rng.uniform(1.0, 4.5)
+            self.espera = self.rng.uniform(1.5, 5.0)
             self.mover(0, 0, dt, mundo)
             return True
         self.mover(dx / d, dz / d, dt, mundo, factor=factor)
         return False
+
+    def ir_a_trabajar(self, mundo):
+        """Aparece en su lugar de trabajo (al amanecer)."""
+        self.modo, self.destino, self.ruta_i = "trabajo", None, 0
+        if self.puestos:
+            px, pz = self.rng.choice(self.puestos)
+            self.x, self.z = mundo.resolver(px + self.rng.uniform(-1.5, 1.5), pz + self.rng.uniform(-1.5, 1.5), 0.5)
+        self.vx = self.vz = 0.0
+        self.espera = self.rng.uniform(0.0, 4.0)
+        self.y = altura(self.x, self.z)
 
 
 class Partida:
@@ -105,6 +143,9 @@ class Partida:
         self.pistas, self.recursos = [], []
         self.ronda, self.t = 1, 0.0
         self.fase = "jugando"               # jugando | gano | perdio
+        self.intro = True                   # pantalla de presentación (el tiempo no corre)
+        self.fabricadas = 0
+        self.vendidas = 0
         self.razon = ""
         self.desmentidas = 0
         self.botas = False
@@ -117,6 +158,9 @@ class Partida:
         self.ia_pistas_t = 6.0
         self.pares = {}
         self.reloj = 0.0
+        self.transicion = 2.4
+        self.fase_prev = "manana"
+        self._asignar_trabajos()
         self._crear_recursos()
         if rol == "detective":
             self.dinero = 0
@@ -126,23 +170,40 @@ class Partida:
         self.avisos.append([texto, seg, color])
         self.avisos = self.avisos[-5:]
 
+    def _asignar_trabajos(self):
+        """Cada aldeano tiene un trabajo fuera de la aldea (reparto al azar, todos los sitios con alguien)."""
+        sitios = list(self.mundo.sitios.keys())
+        n = len(self.aldeanos)
+        orden = sitios + [self.rng.choice(sitios) for _ in range(max(0, n - len(sitios)))]
+        self.rng.shuffle(orden)
+        for a, nombre in zip(self.aldeanos, orden):
+            a.trabajo = nombre
+            a.puestos = [tuple(p) for p in self.mundo.sitios[nombre]["puestos"]]
+            a.ruta_vuelta = [tuple(p) for p in reversed(self.mundo.rutas[nombre])]
+            a.ir_a_trabajar(self.mundo)
+
     def _crear_recursos(self):
-        puntos = self.mundo.puntos_camino
-        for tipo in ("troncos", "huesos", "barro"):
-            n = 0
-            intentos = 0
-            while n < 4 and intentos < 500:
-                intentos += 1
-                px, pz = self.rng.choice(puntos)
-                x, z = px + self.rng.uniform(-6, 6), pz + self.rng.uniform(-6, 6)
-                if abs(x) > 34 or z > 30 or z < -26 or x * x + z * z < 12 * 12:
-                    continue
-                if self.mundo.resolver(x, z, 0.6) != (x, z):
-                    continue
-                if any((r.x - x) ** 2 + (r.z - z) ** 2 < 36 for r in self.recursos):
-                    continue
-                self.recursos.append(Recurso(tipo, x, z))
-                n += 1
+        """Insumos repartidos al azar por toda la zona, bien separados entre sí (cambian cada partida)."""
+        resto = ["troncos", "huesos", "barro"] * 3
+        self.rng.shuffle(resto)
+        tipos = (["troncos", "barro", "huesos", "barro", "troncos", "huesos"] + resto)[::-1]   # se sacan desde el final
+        minimo = 17.0
+        intentos = 0
+        while tipos and intentos < 6000:
+            intentos += 1
+            if intentos % 1200 == 0:
+                minimo = max(9.0, minimo - 2.5)
+            x, z = self.rng.uniform(-62, 62), self.rng.uniform(-24, 70)
+            if self.mundo.resolver(x, z, 0.8) != (x, z) or abs(x) > 45 and abs(z) < 24 and False:
+                continue
+            if x * x + z * z < 9 * 9:
+                continue
+            if any((r.x - x) ** 2 + (r.z - z) ** 2 < minimo * minimo for r in self.recursos):
+                continue
+            n_cerca = sum(1 for r in self.recursos if r.x ** 2 + r.z ** 2 < 36 ** 2)
+            if len(self.recursos) < 6 and x * x + z * z > 36 ** 2:      # los primeros, cerca de la aldea
+                continue
+            self.recursos.append(Recurso(tipos.pop(), x, z))
 
     def activas(self):
         return [p for p in self.pistas if not p.falsa]
@@ -204,18 +265,52 @@ class Partida:
         return 18 + 8 * len(self.vistas_de(a)) + (15 if self.colectiva() else 0)
 
     def interactuar(self):
-        """Tecla E (comerciante): recoger recurso o vender protección."""
-        if self.fase != "jugando" or self.rol != "comerciante":
+        """Tecla E. Comerciante: recoger, reforzar pista o vender. Detective: interrogar."""
+        if self.fase != "jugando":
+            return
+        if self.rol == "detective":
+            a = self.cliente_cercano()
+            if a:
+                self.interrogar(a)
+            return
+        p = self.cercano([q for q in self.activas() if q.progreso > 0], self.jugador.x, self.jugador.z, ALCANCE + 1)
+        if p is not None:
+            if self.inv["troncos"] >= 1:
+                self.inv["troncos"] -= 1
+                p.progreso = 0.0
+                self.ia_analisis = 0.0
+                self.ia_espera = max(self.ia_espera, 6.0)
+                self.aviso("¡Reforzaste la pista! El detective tiene que empezar de nuevo.", 3.5, (0.7, 1, 0.7))
+            else:
+                self.aviso("Necesitas 1 tronco para reforzar la pista", 2.5, (1, 0.6, 0.6))
             return
         r = self.recurso_cercano()
         if r:
-            r.activo, r.respawn = False, 22.0
+            r.activo, r.respawn = False, 20.0
             self.inv[r.tipo] += 1
             self.aviso(f"+1 {r.tipo}", 1.6, (0.8, 1, 0.8))
             return
         a = self.cliente_cercano()
         if a:
             self.vender(a)
+
+    def interrogar(self, a):
+        """Detective: los aldeanos cuentan qué han visto y la pista queda marcada en el mapa."""
+        a.interrogado = True
+        a.espera = max(a.espera, 2.5)
+        vistas = [p for p in self.activas() if p.id in a.vistas_ids]
+        if not vistas:
+            a.decir("No he visto nada raro.", 3.0)
+            self.aviso(f"{a.nombre}: no ha visto nada. Prueba con otro aldeano.", 3.0, (1, 0.9, 0.7))
+            return
+        nuevas = [p for p in vistas if not p.revelada]
+        for p in vistas:
+            p.revelada = True
+        a.decir("¡Vi algo, te lo marco!", 3.0)
+        if nuevas:
+            self.aviso(f"{a.nombre} vio: {', '.join(p.tipo for p in nuevas)}. ¡Pista marcada en el mapa!", 4.0, (0.6, 1, 0.8))
+        else:
+            self.aviso(f"{a.nombre} confirma lo que ya sabes.", 2.5, (1, 0.9, 0.7))
 
     def vender(self, a):
         info = PERSONALIDADES[a.personalidad]
@@ -230,6 +325,7 @@ class Partida:
             p = self.precio(a)
             self.dinero += p
             a.compras += 1
+            self.vendidas += 1
             a.enfriamiento = 16.0
             a.decir("¡Dame un amuleto!", 2.5)
             self.aviso(f"Vendiste protección a {a.nombre}: +${p}", 3.0, (1.0, 0.85, 0.3))
@@ -252,6 +348,7 @@ class Partida:
         j = self.jugador
         fx, fz = math.sin(math.radians(j.yaw)), math.cos(math.radians(j.yaw))
         self.pistas.append(Pista(tipo, j.x + fx * 1.4, j.z + fz * 1.4))
+        self.fabricadas += 1
         self.aviso(f"Colocaste una pista falsa: {tipo}", 2.5, (0.9, 0.8, 1.0))
 
     def comprar_botas(self):
@@ -271,6 +368,8 @@ class Partida:
     def actualizar(self, dt, manteniendo_e):
         for av in self.avisos:
             av[1] -= dt
+        if self.intro:
+            return
         self.avisos = [a for a in self.avisos if a[1] > 0]
         if self.fase != "jugando":
             self.tiempo_final += dt
@@ -287,7 +386,11 @@ class Partida:
             self.ronda += 1
             self.t = 0.0
             self.ia_espera = max(8.0, self.ia_espera)
-            self.aviso(f"Amanece. Noche {self.ronda - 1} superada.", 4.0, (0.9, 0.95, 1.0))
+            self.transicion = 2.4
+            for a in self.aldeanos:
+                a.ir_a_trabajar(self.mundo)
+            self.aviso(f"Amanece. Noche {self.ronda - 1} superada: los aldeanos se van a trabajar.", 5.0, (0.9, 0.95, 1.0))
+        self.transicion = max(0.0, self.transicion - dt)
         for r in self.recursos:
             if not r.activo:
                 r.respawn -= dt
@@ -302,6 +405,13 @@ class Partida:
             self._comerciante_ia(dt)
             self._desmentir(dt, manteniendo_e)
 
+    def fase_dia(self):
+        f = self.t / RONDA_SEG
+        for (a, b, nombre) in FASES:
+            if a <= f < b:
+                return nombre
+        return "plaza"
+
     def hora_ambiente(self):
         """0 = día, 0.5 = atardecer, 1 = noche (cada ronda termina cayendo la noche)."""
         f = self.t / RONDA_SEG
@@ -312,7 +422,21 @@ class Partida:
         return 0.5 + min(1.0, (f - 0.78) / 0.2) * 0.5
 
     def _aldeanos(self, dt):
+        fase = self.fase_dia()
+        if fase != self.fase_prev:
+            self.fase_prev = fase
+            if fase == "regreso":
+                for a in self.aldeanos:
+                    a.sale_en = self.rng.uniform(0.0, 7.0)
+                self.aviso("Cae la tarde: los aldeanos vuelven del trabajo por los caminos.", 5.0, (1.0, 0.85, 0.5))
+            elif fase == "plaza":
+                self.aviso("Los aldeanos se reúnen en la plaza. ¡Es hora de vender (o de interrogar)!", 5.0, (0.8, 0.9, 1.0))
         for a in self.aldeanos:
+            if fase != "manana" and a.modo == "trabajo":
+                a.sale_en -= dt
+                if a.sale_en <= 0:
+                    a.modo, a.ruta_i = "vuelta", 0
+                    a.destino = None
             a.pensar(dt, self.mundo)
             for p in self.activas():
                 if p.id in a.vistas_ids:
@@ -393,14 +517,13 @@ class Partida:
         """El comerciante (IA) va dejando pistas falsas por la aldea."""
         m = self.ia
         self.ia_pistas_t -= dt
-        if self.ia_pistas_t <= 0 and len(self.activas()) < 6:
-            self.ia_pistas_t = self.rng.uniform(9.0, 14.0)
+        if self.ia_pistas_t <= 0 and len(self.activas()) < 6 and self.fase_dia() == "manana":
+            self.ia_pistas_t = self.rng.uniform(6.0, 10.0)
             tipo = self.rng.choice(TIPOS)
             for _ in range(30):
-                px, pz = self.rng.choice(self.mundo.puntos_camino)
-                x, z = px + self.rng.uniform(-3, 3), pz + self.rng.uniform(-3, 3)
-                if self.mundo.resolver(x, z, 0.6) == (x, z) and \
-                        (x - self.jugador.x) ** 2 + (z - self.jugador.z) ** 2 > 36:
+                ex, ez = self.rng.choice(self.mundo.entradas)
+                x, z = ex + self.rng.uniform(-9, 9), ez + self.rng.uniform(-3.5, 3.5)
+                if self.mundo.resolver(x, z, 0.6) == (x, z) and                         (x - self.jugador.x) ** 2 + (z - self.jugador.z) ** 2 > 36:
                     self.pistas.append(Pista(tipo, x, z))
                     m.destino = (x, z)
                     break
@@ -409,7 +532,7 @@ class Partida:
         else:
             m.mover(0, 0, dt, self.mundo)
             if self.rng.random() < dt * 0.15:
-                px, pz = self.rng.choice(self.mundo.puntos_camino)
+                px, pz = self.rng.choice(PLAZA_SPOTS)
                 m.destino = (px, pz)
         # sus clientes: si los aldeanos creen, vende solo
         for a in self.aldeanos:
@@ -420,8 +543,14 @@ class Partida:
                 a.decir("¡Dame un amuleto!", 2.5)
 
     def _desmentir(self, dt, manteniendo_e):
+        for q in self.activas():
+            if not q.revelada and (q.x - self.jugador.x) ** 2 + (q.z - self.jugador.z) ** 2 < 36:
+                q.revelada = True
+                self.aviso(f"¡Encontraste una pista sospechosa: {q.tipo}!", 3.5, (0.6, 1, 0.8))
         """Detective (jugador): mantén E junto a una pista para analizarla y desmentirla."""
         p = self.pista_cercana()
+        if p is not None and not p.revelada:
+            p.revelada = True
         if p is not None and manteniendo_e:
             if self.analizando is not p:
                 self.analizando = p
@@ -449,3 +578,73 @@ class Partida:
                 self.terminar("gano", "Desenmascaraste las tres pistas falsas antes de la noche final.")
             else:
                 self.terminar("perdio", "El detective desmintió tres pistas. Nadie te compra ya.")
+
+    # ------------------------------------------------------------------ guía de objetivos
+    NOMBRE_ENTRADA = ("camino del oeste", "camino del este", "camino del sur")
+
+    def entrada_cercana(self):
+        j = self.jugador
+        return min(self.mundo.entradas, key=lambda e: (e[0] - j.x) ** 2 + (e[1] - j.z) ** 2)
+
+    def objetivo(self):
+        """(texto, (x, z) o None): lo siguiente que debería hacer el jugador, siempre claro."""
+        j = self.jugador
+        dist = lambda o: (o.x - j.x) ** 2 + (o.z - j.z) ** 2
+        ald = self.aldeanos
+        fase = self.fase_dia()
+        if self.rol == "comerciante":
+            atacada = [q for q in self.activas() if q.progreso > 0]
+            if atacada:
+                q = atacada[0]
+                return (f"¡El detective analiza tu {q.tipo}! Corre a reforzarla (E, cuesta 1 tronco)", (q.x, q.z))
+            listos = [a for a in ald if a.convencido and a.compras < 3 and a.enfriamiento <= 0
+                      and PERSONALIDADES[a.personalidad]["compra"]]
+            if listos:
+                a = min(listos, key=dist)
+                return (f"{a.nombre} cree en la Bestia: véndele un amuleto (E) por ${self.precio(a)}", (a.x, a.z))
+            inv = self.inv
+            vivas = {q.tipo for q in self.activas()}
+            e = self.entrada_cercana()
+            if self.fabricadas == 0:
+                if inv["troncos"] < 1 or inv["barro"] < 1:
+                    falta = "troncos" if inv["troncos"] < 1 else "barro"
+                    r = self.cercano([x for x in self.recursos if x.activo and x.tipo == falta], j.x, j.z, 999)
+                    return (f"Paso 1: recoge {falta} (E): brilla en el mapa", (r.x, r.z) if r else None)
+                return ("Paso 2: ve a un camino de entrada y pulsa Z para dejar una HUELLA falsa. "
+                        "Los aldeanos volverán por ahí.", e)
+            if fase == "manana":
+                for tipo in TIPOS:
+                    if tipo not in vivas:
+                        receta = RECETAS[tipo]
+                        falta = [k for k, v in receta.items() if inv[k] < v]
+                        tecla = {"huella": "Z", "aullido": "X", "destrozo": "V"}[tipo]
+                        if not falta:
+                            return (f"Mañana: coloca un {tipo} ({tecla}) en un camino de entrada "
+                                    f"(3 pistas distintas = la aldea entera cree)", e)
+                        r = self.cercano([x for x in self.recursos if x.activo and x.tipo == falta[0]], j.x, j.z, 999)
+                        return (f"Mañana: recoge {falta[0]} (E) para fabricar un {tipo}", (r.x, r.z) if r else None)
+                return ("Tienes pistas en los 3 caminos: espera a la tarde o refuerza el trabajo", e)
+            if fase == "regreso":
+                vuelven = [a for a in ald if a.modo == "vuelta"]
+                if vuelven:
+                    a = min(vuelven, key=dist)
+                    return (f"Tarde: los aldeanos regresan. Mira cómo reaccionan al llegar a tus pistas", (a.x, a.z))
+            sin = [a for a in ald if not a.convencido and a.personalidad != "bromista"]
+            if sin:
+                a = min(sin, key=dist)
+                return (f"Plaza: acércate a {a.nombre} y deja que el rumor lo convenza", (a.x, a.z))
+            return ("Sigue vendiendo protección: la deuda se paga con amuletos", None)
+        # detective
+        reveladas = [q for q in self.activas() if q.revelada]
+        if reveladas:
+            q = min(reveladas, key=dist)
+            return (f"Ve a la pista de {q.tipo} y mantén E para desmentirla", (q.x, q.z))
+        if fase == "manana":
+            return ("Mañana: recorre los caminos de entrada: el comerciante ha dejado huellas sospechosas",
+                    self.entrada_cercana())
+        sin = [a for a in ald if not a.interrogado]
+        if sin:
+            a = min(sin, key=dist)
+            return (f"Interroga a {a.nombre} (E): puede haber visto algo raro", (a.x, a.z))
+        a = min(ald, key=dist)
+        return (f"Sigue buscando: habla otra vez con {a.nombre} o revisa los caminos", (a.x, a.z))

@@ -15,25 +15,16 @@ import ayudas
 import presentacion
 
 RAIZ = ayudas.RAIZ
-LADO = 60
+import sys as _sys
+_sys.path.insert(0, RAIZ)
+from aldea.relieve import altura, suave, LADO, SITIOS, LAGO, NIVEL_AGUA   # noqa: E402
 POR = {}   # nombre de modelo -> objeto fuente
-
-
-def suave(a, b, x):
-    t = max(0.0, min(1.0, (x - a) / (b - a)))
-    return t * t * (3 - 2 * t)
-
-
-def altura(x, z):
-    d = max(abs(x), abs(z))
-    ondas = 2.0 * math.sin(x * 0.11 + 1.0) * math.cos(z * 0.09) + 1.1 * math.sin(x * 0.23 + z * 0.17)
-    return suave(28, 48, d) * ondas + suave(40, 66, d) * 9.0 + suave(36, 62, -z) * 4.0
 
 
 # ----------------------------------------------------------------------------- colocar objetos
 ESTATICOS = []
 DATOS = {"colisiones": [], "antorchas": [], "casas": [], "puestos": [], "camino": [], "arboles": [],
-         "mercaderes": [], "puntos_camino": []}
+         "mercaderes": [], "puntos_camino": [], "rutas": {}, "entradas": [], "sitios": {}}
 
 
 def poner(nombre, x, z, yaw=0.0, esc=1.0, dy=0.0, estatico=True):
@@ -187,6 +178,20 @@ def caminos(puertas):
     bosque = curva((0.0, -30.0), (-5.0, -44.0), (1.0, -62.0))
     cinta("camino_bosque", bosque, 3.2)
     DATOS["_bosque"] = bosque
+    # caminos hacia los lugares de trabajo (fuera de la aldea)
+    oeste = curva((-9.7, 1.5), (-40.0, -3.0), (-61.0, 6.0), 40)
+    este = curva((9.7, 6.5), (40.0, 12.0), (61.0, 8.0), 40)
+    sur = curva((-6.5, 9.8), (-3.0, 40.0), (-8.0, 58.0), 40)
+    k = min(range(len(sur)), key=lambda i: abs(sur[i][1] - 42))
+    lago = curva(sur[k], (6.0, 52.0), (27.0, 55.5), 24)
+    for nombre, c, ancho in (("camino_oeste", oeste, 3.4), ("camino_este", este, 3.4),
+                             ("camino_sur", sur, 3.6), ("camino_lago", lago, 2.8)):
+        cinta(nombre, c, ancho)
+        DATOS["puntos_camino"] += c[3:]
+    DATOS["rutas"] = {            # de la aldea hacia afuera (los aldeanos vuelven recorriéndolas al revés)
+        "aserradero": oeste, "cantera": este, "campo": sur, "lago": sur[:k + 1] + lago[1:]}
+    # puntos de entrada a la aldea: ahí se colocan las trampas para que los aldeanos las vean al volver
+    DATOS["entradas"] = [oeste[14], este[14], sur[12]]
     DATOS["_norte"] = norte
     DATOS["_angulos"].append(-math.pi / 2)
 
@@ -332,10 +337,10 @@ def detalles(puertas):
         DATOS["antorchas"].append([tx + dx, tz + 0.5])
     # vida alrededor del granero y la tienda
     gx, gz = 32, 0
-    poner("pajar", 25, 6)
-    circ(25, 6, 1.4)
-    poner("pajar", 26.5, 8.5, esc=0.85)
-    circ(26.5, 8.5, 1.2)
+    poner("pajar", 24, -3.5)
+    circ(24, -3.5, 1.4)
+    poner("pajar", 25.5, -1.4, esc=0.85)
+    circ(25.5, -1.4, 1.2)
     poner("carreta", 27, -8, 25)
     circ(27, -8, 1.6)
     poner("espantapajaros", 30, 14)
@@ -363,7 +368,8 @@ def detalles(puertas):
     valla(-30, 15, -30, 4)
     valla(26, 20, 38, 20)
     valla(26, -14, 38, -14)
-    valla(38, -14, 38, 20)
+    valla(38, -14, 38, 3)
+    valla(38, 12, 38, 20)
     # arbustos junto a las casas
     rng = random.Random(5)
     for c in DATOS["casas"]:
@@ -386,15 +392,83 @@ def detalles(puertas):
         circ(x, z, 1.0)
 
 
+def sitios():
+    """Campo de cultivo, aserradero, cantera y lago con muelle: los trabajos fuera de la aldea."""
+    def sitio(nombre, puestos):
+        cx, cz, _ = SITIOS[nombre]
+        DATOS["sitios"][nombre] = {"x": cx, "z": cz, "puestos": puestos}
+    # aserradero (mira al este, hacia la aldea)
+    poner("aserradero", -68, 6, 90)
+    rect(-68, 6, 4.2, 3.1, 90)
+    poner("tocon", -60, 11)
+    poner("carreta", -61, 0, -80)
+    circ(-61, 0, 1.6)
+    poner("barril", -59.5, 3.5)
+    sitio("aserradero", [[-62.5, 6.0], [-62.5, 2.5], [-62.0, 10.0], [-64.0, 13.0]])
+    # cantera (mira al oeste)
+    poner("cantera", 68, 8, -90)
+    rect(70, 8, 3.5, 6.5, -90)
+    for (x, z) in ((62, 14), (64, 1), (72, 18), (58, 4)):
+        poner("roca", x, z, x * 7 % 360, esc=1.3)
+        circ(x, z, 1.1)
+    poner("carreta", 60, 12, 70)
+    circ(60, 12, 1.6)
+    sitio("cantera", [[62.0, 8.0], [62.0, 4.5], [61.0, 12.0], [64.0, 16.0]])
+    # campo de cultivo (hacia el sur)
+    poner("campo_surcos", -8, 66, 0)
+    for (x, z) in ((-19, 66), (3, 72)):
+        poner("espantapajaros", x, z)
+    for (x0, z0, x1, z1) in ((-19, 58.5, -10.5, 58.5), (-5.5, 58.5, 3, 58.5), (3, 58.5, 3, 74), (3, 74, -19, 74),
+                             (-19, 74, -19, 58.5)):
+        largo = math.hypot(x1 - x0, z1 - z0)
+        for i in range(max(1, int(largo / 1.4))):
+            t = i / max(1, int(largo / 1.4))
+            poner("valla", x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, -math.degrees(math.atan2(z1 - z0, x1 - x0)))
+    poner("pajar", 6, 66)
+    poner("pajar", 7.5, 69, esc=0.9)
+    circ(6, 66, 1.4)
+    circ(7.5, 69, 1.2)
+    poner("caja", -21, 60, 20)
+    sitio("campo", [[-13.0, 62.0], [-8.0, 66.0], [-3.0, 69.0], [-14.0, 70.0]])
+    # lago con muelle
+    lx, lz, lr = LAGO
+    vs, uvs = [(lx, -lz, NIVEL_AGUA)], [(0, 0)]
+    for i in range(41):
+        a = 6.2832 * i / 40
+        vs.append((lx + (lr + 1.0) * math.cos(a), -(lz + (lr + 1.0) * math.sin(a)), NIVEL_AGUA))
+        uvs.append((0, 0))
+    malla_desde("lago", vs, [(0, i + 2, i + 1) for i in range(40)], uvs, "agua")
+    DATOS["colisiones"].append(["c", lx, lz, lr - 0.8])         # no se puede entrar al agua
+    poner("muelle", lx, lz - lr - 0.2, 0)
+    poner("banco", lx - 7, lz - lr - 2, 0)
+    poner("barril", lx + 5, lz - lr - 1.5)
+    poner("fogata", lx + 8, lz - lr - 3)
+    poner("caja", lx - 4, lz - lr - 2.0, 30)
+    for k in range(7):
+        a = 3.9 + k * 0.62
+        x, z = lx + (lr + 2.5) * math.cos(a), lz + (lr + 2.5) * math.sin(a)
+        poner("arbusto", x, z, k * 50, esc=1.1)
+    sitio("lago", [[lx - 4, lz - lr - 2.8], [lx + 2, lz - lr - 3.2], [lx + 6, lz - lr - 2.0], [lx, lz - lr + 3.0]])
+
+
+def libre_de_sitios(x, z, margen=4.0):
+    for (cx, cz, r) in SITIOS.values():
+        if math.hypot(x - cx, z - cz) < r + margen:
+            return False
+    return True
+
+
 def bosque():
     rng = random.Random(21)
     pos = []
     intentos = 0
     ocupado = [(c[1], c[2], c[3], c[4]) for c in DATOS["colisiones"] if c[0] == "r"]
-    while len(pos) < 430 and intentos < 40000:
+    while len(pos) < 720 and intentos < 90000:
         intentos += 1
-        x, z = rng.uniform(-58, 58), rng.uniform(-58, 58)
+        x, z = rng.uniform(-LADO + 3, LADO - 3), rng.uniform(-LADO + 3, LADO - 3)
         d = max(abs(x), abs(z))
+        if not libre_de_sitios(x, z):
+            continue
         if -33.5 < z < -26.5 and abs(x) < 38:
             continue
         dentro = d < 40 and z > -26.5
@@ -421,9 +495,9 @@ def bosque():
         circ(x, z, 0.5 * esc if m != "tocon" else 0.35)
         DATOS["arboles"].append([x, z, m, esc])
     # sotobosque
-    for _ in range(140):
-        x, z = rng.uniform(-56, 56), rng.uniform(-56, 56)
-        if cerca_camino(x, z, 2) or (max(abs(x), abs(z)) < 38 and z > -26):
+    for _ in range(260):
+        x, z = rng.uniform(-LADO + 5, LADO - 5), rng.uniform(-LADO + 5, LADO - 5)
+        if not libre_de_sitios(x, z, 1.0) or cerca_camino(x, z, 2) or (max(abs(x), abs(z)) < 38 and z > -26):
             continue
         poner("arbusto", x, z, rng.uniform(0, 360), esc=rng.uniform(0.9, 1.5))
 
@@ -569,6 +643,7 @@ def construir():
     caminos(puertas)
     muralla()
     detalles(puertas)
+    sitios()
     mercado()
     bosque()
     # el terreno puede quedar sobre el borde: la cámara no sale de él

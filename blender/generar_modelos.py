@@ -22,7 +22,7 @@ def todo(solo=None):
     """Construye los modelos. `solo` = lista de módulos a ejecutar (por defecto todos)."""
     importlib.reload(ayudas)
     ayudas.reiniciar()
-    nombres = ["modelos_personaje", "modelos_edificios", "modelos_naturaleza", "modelos_criaturas", "modelos_mercado", "modelos_pistas"]
+    nombres = ["modelos_personaje", "modelos_edificios", "modelos_naturaleza", "modelos_criaturas", "modelos_mercado", "modelos_pistas", "modelos_trabajo"]
     for nombre in nombres:
         if solo and nombre not in solo:
             continue

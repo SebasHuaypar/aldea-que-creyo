@@ -33,26 +33,47 @@ class Personaje:
         self.fase = 0.0       # fase del paso
         self.anim = 0.0       # 0 = quieto, 1 = caminando
         self.tiempo = 0.0
+        self.vx = self.vz = self.vy = self.hs = 0.0
         self.modelos = {n: modelo.cargar(n, Personaje.texturas) for n in PARTES + tuple(self.accesorios)}
 
     # ------------------------------------------------------------------ lógica
     def mover(self, dx, dz, dt, mundo, factor=1.0, yaw=None):
-        """Mueve en la dirección (dx, dz) (ya normalizada) y gira hacia ella."""
+        """Mueve en la dirección (dx, dz) (ya normalizada) con aceleración suave; gira hacia ella."""
         self.tiempo += dt
-        camina = abs(dx) + abs(dz) > 1e-4
+        v = self.velocidad * factor
+        tx, tz = dx * v, dz * v
+        paso = 34.0 * dt                      # aceleración / frenado (m/s por cuadro)
+        for eje in (0, 1):
+            obj = (tx, tz)[eje]
+            act = self.vx if eje == 0 else self.vz
+            act += max(-paso, min(paso, obj - act))
+            if eje == 0:
+                self.vx = act
+            else:
+                self.vz = act
+        rapidez = math.hypot(self.vx, self.vz)
+        camina = rapidez > 0.35
         if yaw is not None:                  # 1ª / 2ª persona: el cuerpo mira hacia donde apuntas
             self.yaw = yaw
+        elif camina and abs(dx) + abs(dz) > 1e-4:
+            objetivo = math.degrees(math.atan2(self.vx, self.vz))
+            diff = (objetivo - self.yaw + 180) % 360 - 180
+            self.yaw += diff * min(1.0, dt * 12.0)
         if camina:
-            if yaw is None:
-                objetivo = math.degrees(math.atan2(dx, dz))
-                diff = (objetivo - self.yaw + 180) % 360 - 180
-                self.yaw += diff * min(1.0, dt * 12.0)
-            v = self.velocidad * factor
-            nx, nz = self.x + dx * v * dt, self.z + dz * v * dt
+            nx, nz = self.x + self.vx * dt, self.z + self.vz * dt
             self.x, self.z = mundo.resolver(nx, nz, self.RADIO)
-            self.fase += dt * v * 2.1
+            self.fase += dt * rapidez * 2.1
         self.anim += ((1.0 if camina else 0.0) - self.anim) * min(1.0, dt * 10.0)
         self.y += (altura(self.x, self.z) - self.y) * min(1.0, dt * 14.0)
+        # salto
+        self.vy -= 19.0 * dt
+        self.hs += self.vy * dt
+        if self.hs <= 0.0:
+            self.hs, self.vy = 0.0, 0.0
+
+    def saltar(self):
+        if self.hs <= 0.001:
+            self.vy = 6.4
 
     # ------------------------------------------------------------------ dibujo
     def sombra(self):
@@ -64,7 +85,7 @@ class Personaje:
         glDepthMask(GL_FALSE)
         glEnable(GL_POLYGON_OFFSET_FILL)
         glPolygonOffset(-4.0, -4.0)
-        r = 0.55 * self.escala
+        r = 0.55 * self.escala * max(0.4, 1.0 - self.hs * 0.3)
         malla.sombra_suave(self.x, altura(self.x, self.z) + 0.07, self.z, r, r, alfa=0.5)
         glDisable(GL_POLYGON_OFFSET_FILL)
         glDepthMask(GL_TRUE)
@@ -74,7 +95,7 @@ class Personaje:
     def dibujar(self, primera_persona=False):
         t = self.tintes
         glPushMatrix()
-        glTranslatef(self.x, self.y, self.z)
+        glTranslatef(self.x, self.y + self.hs, self.z)
         glRotatef(self.yaw, 0, 1, 0)
         glScalef(self.escala, self.escala, self.escala)
         paso = math.sin(self.fase) * 38.0 * self.anim
@@ -115,10 +136,10 @@ class Personaje:
         sube = abs(math.sin(self.fase)) * 0.03 * self.anim
         for lado, ang in ((-1, paso), (1, -paso)):
             glPushMatrix()
-            glTranslatef(lado * 0.27, -0.30 + sube, -0.55)
+            glTranslatef(lado * 0.24, -0.34 + sube, -0.62)
             glRotatef(66 + ang, 1, 0, 0)
             glRotatef(lado * -6, 0, 0, 1)
-            glScalef(0.8, 0.8, 0.8)
+            glScalef(0.62, 0.62, 0.62)
             self.modelos["personaje_brazo"].dibujar(t)
             glPopMatrix()
         # herramienta en la mano derecha (lupa del detective, etc.)

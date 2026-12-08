@@ -15,6 +15,7 @@ from OpenGL.GL import (
 from OpenGL.GLU import gluPerspective
 
 from . import malla, modelo, reglas
+from .ajustes import A, CALIDADES, RESOLUCIONES
 from .camaras import Camaras, PRIMERA, SEGUNDA, TERCERA
 from .config import ANCHO, ALTO, FPS, VELOCIDAD_HORA
 from .interfaz import Interfaz
@@ -42,27 +43,35 @@ LOOK_COMERCIANTE = dict(ropa=(0.88, 0.5, 0.16), pantalon=(0.20, 0.22, 0.38), pel
                         tela=(0.5, 0.2, 0.2), accesorios=["acc_copa"])
 LOOK_DETECTIVE = dict(ropa=(0.35, 0.40, 0.55), pantalon=(0.25, 0.25, 0.30), pelo=(0.08, 0.07, 0.07),
                       tela=(0.45, 0.33, 0.22), accesorios=["acc_gorra", "acc_abrigo", "acc_lupa"])
-ALDEANOS = [   # nombre, personalidad, aspecto
-    ("Tomás", "miedoso", dict(ropa=(0.45, 0.72, 0.45), pantalon=(0.30, 0.30, 0.45), pelo=(0.85, 0.70, 0.30),
-                              tela=(0.30, 0.60, 0.90), accesorios=["acc_gorro", "acc_bufanda"], escala=0.97)),
-    ("Pipo", "bromista", dict(ropa=(0.85, 0.25, 0.25), pantalon=(0.25, 0.40, 0.60), pelo=(0.35, 0.20, 0.10),
-                              tela=(0.95, 0.60, 0.15), accesorios=["acc_gorro"], escala=0.75)),
-    ("Bruno", "valiente", dict(ropa=(0.50, 0.35, 0.25), pantalon=(0.20, 0.18, 0.18), pelo=(0.10, 0.08, 0.07),
-                               tela=(0.35, 0.25, 0.18), accesorios=["acc_barba", "acc_delantal"], escala=1.12)),
-    ("Marta", "chismoso", dict(ropa=(0.62, 0.35, 0.70), pantalon=(0.40, 0.20, 0.50), pelo=(0.20, 0.10, 0.06),
-                               tela=(0.95, 0.93, 0.88), accesorios=["acc_pelo_largo", "acc_falda", "acc_delantal"])),
-    ("Rosa", "normal", dict(ropa=(0.55, 0.55, 0.60), pantalon=(0.35, 0.33, 0.40), pelo=(0.82, 0.82, 0.84),
-                            tela=(0.60, 0.30, 0.35), accesorios=["acc_panuelo", "acc_falda", "acc_baston"],
-                            escala=0.93)),
-    ("Caleb", "normal", dict(ropa=(0.80, 0.75, 0.55), pantalon=(0.25, 0.35, 0.60), pelo=(0.40, 0.25, 0.10),
-                             tela=(0.5, 0.4, 0.2), accesorios=["acc_paja", "acc_barba"], escala=1.05)),
-]
+NOMBRES = ["Tomás", "Pipo", "Bruno", "Marta", "Rosa", "Caleb", "Lucía", "Nando", "Elena", "Julián", "Sofía",
+           "Mateo", "Inés", "Pedro", "Clara", "Hugo"]
+PERSONALIDADES_ORDEN = ["miedoso", "bromista", "valiente", "chismoso", "normal"] * 2
+ROPAS = [(0.45, 0.72, 0.45), (0.85, 0.25, 0.25), (0.50, 0.35, 0.25), (0.62, 0.35, 0.70), (0.55, 0.55, 0.60),
+         (0.80, 0.75, 0.55), (0.30, 0.55, 0.75), (0.78, 0.55, 0.30), (0.40, 0.65, 0.65), (0.75, 0.40, 0.55)]
+PELOS = [(0.85, 0.70, 0.30), (0.35, 0.20, 0.10), (0.10, 0.08, 0.07), (0.20, 0.10, 0.06), (0.82, 0.82, 0.84),
+         (0.40, 0.25, 0.10), (0.55, 0.30, 0.12)]
+PIELES = [(0.96, 0.78, 0.62), (0.90, 0.70, 0.52), (0.84, 0.64, 0.48), (0.98, 0.82, 0.70), (0.76, 0.56, 0.42)]
+ACC_HOMBRE = [["acc_paja", "acc_barba"], ["acc_gorro", "acc_bufanda"], ["acc_barba", "acc_delantal"], ["acc_gorra"],
+              ["acc_gorro"], ["acc_paja"]]
+ACC_MUJER = [["acc_pelo_largo", "acc_falda", "acc_delantal"], ["acc_panuelo", "acc_falda"],
+             ["acc_pelo_largo", "acc_falda"], ["acc_panuelo", "acc_falda", "acc_baston"]]
+
+
+def aspecto_aleatorio(rng, personalidad):
+    """Cada partida los aldeanos se ven distintos (ropa, pelo, accesorios y altura al azar)."""
+    mujer = rng.random() < 0.45
+    acc = list(rng.choice(ACC_MUJER if mujer else ACC_HOMBRE))
+    esc = {"bromista": 0.75, "valiente": 1.12}.get(personalidad, rng.uniform(0.93, 1.06))
+    return dict(ropa=rng.choice(ROPAS), pantalon=(rng.uniform(0.2, 0.45), rng.uniform(0.2, 0.4), rng.uniform(0.3, 0.6)),
+                piel=rng.choice(PIELES), pelo=rng.choice(PELOS), tela=rng.choice(ROPAS), accesorios=acc, escala=esc)
 
 
 class Juego:
     def __init__(self, args=None):
         args = args or {}
         self.args = args
+        if args.get('calidad') in CALIDADES:
+            A.calidad = args['calidad']
         pygame.init()
         self.captura = args.get('captura')
         self._abrir_ventana()
@@ -124,10 +133,13 @@ class Juego:
         if rol == 'detective':
             ia.x, ia.z = puesto['x'], puesto['z']
         aldeanos = []
-        for i, (nombre, pers, look) in enumerate(ALDEANOS):
-            px, pz = rng.choice(self.mundo.puntos_camino)
-            aldeanos.append(Aldeano(px, pz, rng=random.Random(100 + i), nombre=nombre, personalidad=pers, **look))
+        nombres = rng.sample(NOMBRES, len(PERSONALIDADES_ORDEN))
+        for i, pers in enumerate(PERSONALIDADES_ORDEN):
+            aldeanos.append(Aldeano(0.0, 0.0, rng=random.Random(rng.random()), nombre=nombres[i], personalidad=pers,
+                                    **aspecto_aleatorio(rng, pers)))
         self.partida = Partida(rol, self.mundo, jugador, ia, aldeanos, rng)
+        if self.captura or self.args.get('bot'):
+            self.partida.intro = False
         self.camaras.yaw = jugador.yaw
         self.camaras.pitch = 0.0
         self.camaras.modo = TERCERA
@@ -138,7 +150,7 @@ class Juego:
 
     def _capturar_raton(self):
         capturar = self.estado == 'jugando' and self.camaras.necesita_raton_capturado() \
-            and self.partida and self.partida.fase == 'jugando' and not self.captura
+            and self.partida and self.partida.fase == 'jugando' and not self.partida.intro and not self.captura
         pygame.event.set_grab(bool(capturar))
         pygame.mouse.set_visible(not capturar)
         if capturar:
@@ -147,12 +159,15 @@ class Juego:
     # ------------------------------------------------------------------ inicio
     def _abrir_ventana(self):
         flags = pygame.OPENGL | pygame.DOUBLEBUF
-        for muestras in (4, 0):
+        if A.pantalla_completa:
+            flags |= pygame.FULLSCREEN
+        self.real = A.tamano
+        for muestras in (A.p['msaa'], 0):
             try:
                 pygame.display.gl_set_attribute(pygame.GL_MULTISAMPLEBUFFERS, 1 if muestras else 0)
                 pygame.display.gl_set_attribute(pygame.GL_MULTISAMPLESAMPLES, muestras)
                 pygame.display.gl_set_attribute(pygame.GL_DEPTH_SIZE, 24)
-                pygame.display.set_mode((ANCHO, ALTO), flags, vsync=1)
+                pygame.display.set_mode(self.real, flags, vsync=1)
                 self.msaa = muestras > 0
                 return
             except pygame.error:
@@ -200,7 +215,8 @@ class Juego:
             elif e.type == pygame.MOUSEBUTTONUP and e.button == 3:
                 self.arrastrando = False
             elif e.type == pygame.MOUSEMOTION:
-                if self.estado == 'jugando' and self.camaras.necesita_raton_capturado() and p.fase == 'jugando':
+                if self.estado == 'jugando' and self.camaras.necesita_raton_capturado() and p.fase == 'jugando' \
+                        and not p.intro:
                     self.camaras.mirar(*e.rel)
                 elif self.arrastrando:
                     self.camaras.orbital.girar(-e.rel[0] * 0.35, e.rel[1] * 0.25)
@@ -219,7 +235,14 @@ class Juego:
         if k == pygame.K_F12:
             self._guardar_captura("captura.png")
         if self.estado == 'menu':
-            if k in (pygame.K_1, pygame.K_KP1):
+            if k == pygame.K_F5:
+                A.siguiente_calidad()
+                self.mundo.aplicar_calidad()
+            elif k == pygame.K_F6:
+                A.siguiente_resolucion()
+            elif k == pygame.K_F11:
+                A.alternar_pantalla()
+            elif k in (pygame.K_1, pygame.K_KP1):
                 self.nueva_partida('comerciante')
             elif k in (pygame.K_2, pygame.K_KP2):
                 self.nueva_partida('detective')
@@ -230,10 +253,16 @@ class Juego:
         elif k == pygame.K_c:
             self.camaras.siguiente(p.jugador)
             self._capturar_raton()
+        elif p.intro:
+            if k in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_e):
+                p.intro = False
+                self._capturar_raton()
         elif p.fase != 'jugando':
             if k == pygame.K_RETURN and p.tiempo_final > 6:
                 self.estado = 'menu'
                 self._capturar_raton()
+        elif k == pygame.K_SPACE:
+            p.jugador.saltar()
         elif k == pygame.K_e:
             p.interactuar()
         elif k == pygame.K_z:
@@ -259,7 +288,7 @@ class Juego:
         p = self.partida
         teclas = pygame.key.get_pressed()
         j = p.jugador
-        if p.fase == 'jugando':
+        if p.fase == 'jugando' and not p.intro:
             if self.camaras.modo == TERCERA:
                 if teclas[pygame.K_q]:
                     self.camaras.orbital.girar(-70 * dt, 0)
@@ -273,7 +302,7 @@ class Juego:
             if largo > 0:
                 dx, dz = dx / largo, dz / largo
             orientar = self.camaras.yaw if self.camaras.modo != TERCERA else None
-            correr = 1.0 + 0.0 * teclas[pygame.K_LSHIFT]
+            correr = 1.65 if (teclas[pygame.K_LSHIFT] or teclas[pygame.K_RSHIFT]) and adelante >= 0 else 1.0
             j.mover(dx, dz, dt, self.mundo, factor=correr, yaw=orientar)
             if self.camaras.modo != TERCERA:
                 self.camaras.yaw = self.camaras.yaw % 360
@@ -310,7 +339,7 @@ class Juego:
 
     # ------------------------------------------------------------------ dibujo
     def _dibujar(self):
-        glViewport(0, 0, ANCHO, ALTO)
+        glViewport(0, 0, *self.real)
         glClearColor(*self.ambiente.color_niebla(), 1.0)
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
         self.ambiente.fondo()
@@ -318,7 +347,7 @@ class Juego:
         glMatrixMode(GL_PROJECTION)
         glLoadIdentity()
         gluPerspective(60.0 if self.camaras.modo == PRIMERA and self.estado == 'jugando' else 45.0,
-                       ANCHO / ALTO, 0.12, 300.0)
+                       ANCHO / ALTO, 0.12, A.p['alcance'])
         glMatrixMode(GL_MODELVIEW)
         glLoadIdentity()
         p = self.partida
@@ -344,6 +373,7 @@ class Juego:
             q.dibujar(primera_persona=(q is j and fp))
         if p:
             self._objetos_del_juego(p)
+            self._marcadores(p)
         self._llamas(foco)
         if self.estado == 'jugando' and p.fase != 'jugando':
             self._escena_final(p)
@@ -352,6 +382,41 @@ class Juego:
             glLoadIdentity()
             j.dibujar_brazos_vista()
         self._interfaz()
+
+    def _marcadores(self, p):
+        """Haz de luz sobre el objetivo y anillos en los caminos de entrada (para saber adónde ir)."""
+        if p.fase != 'jugando' or p.intro:
+            return
+        glDisable(GL_LIGHTING)
+        glDisable(GL_TEXTURE_2D)
+        glEnable(GL_BLEND)
+        glDepthMask(GL_FALSE)
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE)
+        pulso = 0.75 + 0.25 * math.sin(self.tiempo * 4)
+        if p.fase_dia() == 'manana':
+            for (x, z) in p.mundo.entradas:
+                y = altura(x, z)
+                glColor4f(1.0, 0.85, 0.3, 0.30 * pulso)
+                malla.cilindro(x, y + 0.05, z, 2.0, 0.12, 20, tapa=True)
+                glColor4f(1.0, 0.85, 0.3, 0.12)
+                malla.cilindro(x, y, z, 0.18, 7.0, 8, tapa=False)
+        for r in p.recursos:
+            if r.activo:
+                glColor4f(0.9, 1.0, 0.8, 0.28 * pulso)
+                malla.cilindro(r.x, r.y + 0.05, r.z, 0.9, 0.08, 14, tapa=True)
+        txt, destino = p.objetivo()
+        if destino:
+            x, z = destino
+            y = altura(x, z)
+            glColor4f(0.3, 0.95, 1.0, 0.33 * pulso)
+            malla.cilindro(x, y, z, 0.45, 14.0, 12, tapa=False)
+            glColor4f(0.3, 0.95, 1.0, 0.55)
+            malla.cilindro(x, y + 0.05, z, 1.4 * pulso, 0.1, 20, tapa=True)
+        glDepthMask(GL_TRUE)
+        glDisable(GL_BLEND)
+        glEnable(GL_LIGHTING)
+        glEnable(GL_TEXTURE_2D)
+        glColor3f(1, 1, 1)
 
     def _objetos_del_juego(self, p):
         for r in p.recursos:
@@ -437,16 +502,20 @@ class Juego:
             p = self.partida
             ui.burbujas(p.aldeanos + [p.ia], p)
             ui.etiquetas(p)
+            ui.tick = self.tiempo
             if p.fase == 'jugando':
                 ui.hud(p, self.camaras, self.fps)
+                ui.transicion(p)
+                if p.intro:
+                    ui.intro(p)
             else:
                 ui.final(p)
         ui.fin()
 
     def _guardar_captura(self, ruta):
         from PIL import Image
-        datos = glReadPixels(0, 0, ANCHO, ALTO, GL_RGB, GL_UNSIGNED_BYTE)
-        Image.frombytes("RGB", (ANCHO, ALTO), bytes(datos)).transpose(
+        datos = glReadPixels(0, 0, *self.real, GL_RGB, GL_UNSIGNED_BYTE)
+        Image.frombytes("RGB", self.real, bytes(datos)).transpose(
             Image.FLIP_TOP_BOTTOM).save(ruta)
         print("captura guardada en", ruta)
 
@@ -520,6 +589,8 @@ def leer_argumentos(argv):
         clave = argv[i]
         if clave == '--captura':
             args['captura'] = argv[i + 1]
+        elif clave == '--calidad':
+            args['calidad'] = argv[i + 1]
         elif clave in ('--hora', '--yaw', '--dist', '--pitch', '--x', '--z', '--camara', '--rol',
                        '--final', '--bot', '--cuadros', '--tfinal'):
             args[clave[2:]] = float(argv[i + 1])

@@ -81,8 +81,9 @@ class Camaras:
 
     def mirar(self, dx, dy):
         """Movimiento del ratón: gira al jugador (1ª y 2ª persona)."""
+        dx, dy = max(-60, min(60, dx)), max(-60, min(60, dy))     # ignora saltos bruscos del cursor
         self.yaw = (self.yaw - dx * 0.16) % 360
-        self.pitch = max(-80.0, min(80.0, self.pitch - dy * 0.14))
+        self.pitch = max(-62.0, min(70.0, self.pitch - dy * 0.14))
 
     def vectores_movimiento(self):
         """(adelante, derecha) en el plano del suelo, según la cámara activa."""
@@ -97,7 +98,8 @@ class Camaras:
         self.orbital.seguir(jugador.x, jugador.y, jugador.z, dt)
 
     def ojo(self, jugador):
-        return jugador.x, jugador.y + 1.62 * jugador.escala, jugador.z
+        bob = math.sin(jugador.fase * 2.0) * 0.045 * jugador.anim
+        return jugador.x, jugador.y + jugador.hs + 1.62 * jugador.escala + bob, jugador.z
 
     def aplicar(self, jugador):
         if self.modo == TERCERA:
@@ -119,6 +121,14 @@ class Camaras:
             d = 4.2
             fx, fz = math.sin(yaw), math.cos(yaw)
             cx, cz = jugador.x + fx * d, jugador.z + fz * d
-            cy = max(jugador.y + 1.9 + math.sin(pitch) * 2.5, altura(cx, cz) + 1.2)
+            cy = max(jugador.y + jugador.hs + 1.9 + math.sin(pitch) * 2.5, altura(cx, cz) + 1.2)
             self.pos = [cx, cy, cz]
             gluLookAt(cx, cy, cz, jugador.x, jugador.y + 1.25 * jugador.escala, jugador.z, 0, 1, 0)
+
+    def rumbo(self):
+        """Dirección (x, z) hacia donde mira la cámara en el suelo (para la brújula)."""
+        if self.modo == TERCERA:
+            return self.orbital.direccion_adelante()
+        y = math.radians(self.yaw)
+        s = 1.0 if self.modo == PRIMERA else -1.0     # en 2ª persona la cámara mira hacia atrás
+        return s * math.sin(y), s * math.cos(y)

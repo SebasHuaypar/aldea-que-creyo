@@ -4,6 +4,7 @@
 Se interpola entre tres "fotogramas clave" de color.
 """
 import math
+from .ajustes import A
 from OpenGL.GL import (
     glClearColor, glFogfv, glLightfv, glLightf, glLightModelfv, glEnable, glDisable,
     glMatrixMode, glPushMatrix, glPopMatrix, glLoadIdentity, glOrtho, glBegin, glEnd,
@@ -23,7 +24,7 @@ CIELO_ARRIBA = ((0.30, 0.58, 0.92), (0.22, 0.17, 0.42), (0.015, 0.025, 0.09))
 CIELO_ABAJO = ((0.78, 0.90, 0.98), (0.98, 0.55, 0.28), (0.07, 0.09, 0.22))
 ANTORCHA_INTENSIDAD = (0.0, 0.7, 1.0)
 COLOR_FUEGO = (1.0, 0.60, 0.24)
-MAX_ANTORCHAS = 7   # OpenGL clásico: 8 luces; la 0 es el sol/luna
+MAX_ANTORCHAS = 7   # OpenGL clásico: 8 luces; la 0 es el sol/luna (el ajuste de calidad usa menos)
 
 
 def _mezcla(claves, hora):
@@ -98,8 +99,8 @@ class Ambiente:
         glEnable(GL_FOG)
         glFogi(GL_FOG_MODE, GL_LINEAR)
         glFogfv(GL_FOG_COLOR, (*niebla, 1.0))
-        glFogf(GL_FOG_START, 38.0)
-        glFogf(GL_FOG_END, 118.0)
+        glFogf(GL_FOG_START, A.p['niebla'][0])
+        glFogf(GL_FOG_END, A.p['niebla'][1])
 
         amb = _mezcla(AMBIENTE, h)
         glLightModelfv(GL_LIGHT_MODEL_AMBIENT, (*amb, 1.0))
@@ -118,7 +119,7 @@ class Ambiente:
         cercanas = sorted(antorchas, key=lambda a: (a[0] - foco[0]) ** 2 + (a[2] - foco[2]) ** 2)
         for i in range(MAX_ANTORCHAS):
             luz = GL_LIGHT0 + 1 + i
-            if i < len(cercanas) and intensidad > 0.01:
+            if i < min(A.p['luces'], len(cercanas)) and intensidad > 0.01:
                 x, y, z = cercanas[i]
                 parpadeo = 0.86 + 0.14 * math.sin(tiempo * 9.0 + i * 2.1) \
                     * math.sin(tiempo * 5.3 + i)

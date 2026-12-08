@@ -21,23 +21,11 @@ from OpenGL.GL import (
 )
 from . import malla
 from . import modelo
+from .ajustes import A
 from .config import LADO
 
 
-def suave(a, b, x):
-    """Interpolación suave (smoothstep) de 0 a 1 entre a y b."""
-    t = max(0.0, min(1.0, (x - a) / (b - a)))
-    return t * t * (3 - 2 * t)
-
-
-def altura(x, z):
-    """Altura del terreno en (x, z). Plano en el centro, colinas hacia los bordes."""
-    d = max(abs(x), abs(z))
-    ondas = 2.0 * math.sin(x * 0.11 + 1.0) * math.cos(z * 0.09) \
-        + 1.1 * math.sin(x * 0.23 + z * 0.17)
-    return (suave(28, 48, d) * ondas
-            + suave(40, 66, d) * 9.0
-            + suave(36, 62, -z) * 4.0)
+from .relieve import altura, suave  # noqa: E402  (el relieve vive aparte para compartirlo con Blender)
 
 
 def _hash(i, j):
@@ -58,11 +46,13 @@ class Mundo:
         self.casas = d["casas"]
         self.puestos = d["puestos"]
         self.mercaderes = d["mercaderes"]
+        self.sitios = d["sitios"]
+        self.rutas = d["rutas"]
+        self.entradas = [tuple(p) for p in d["entradas"]]
         self.arboles = d["arboles"]
         self.antorchas = [(x, altura(x, z) + 2.15, z) for x, z in d["antorchas"]]
         self.mapa = modelo.cargar("mapa", tex, carpeta="")
-        self.l_sombras = self._lista(self._sombras)
-        self.l_pasto = self._lista(self._matas)
+        self.aplicar_calidad()
 
     @staticmethod
     def _lista(funcion):
@@ -71,6 +61,11 @@ class Mundo:
         funcion()
         glEndList()
         return lista
+
+    def aplicar_calidad(self):
+        """Recompila las sombras y el pasto según la calidad elegida."""
+        self.l_sombras = self._lista(self._sombras)
+        self.l_pasto = self._lista(self._matas)
 
     def dibujar(self):
         self.mapa.dibujar()
@@ -120,7 +115,7 @@ class Mundo:
                 cx, cz = (c[1] + c[3]) / 2, (c[2] + c[4]) / 2
                 malla.sombra_suave(cx + 0.8, altura(cx, cz) + 0.06, cz - 0.6,
                                    (c[3] - c[1]) * 0.85, (c[4] - c[2]) * 0.85, alfa=0.4)
-        for (x, z, m, esc) in self.arboles:
+        for (x, z, m, esc) in (self.arboles if A.p['sombras_arboles'] else []):
             malla.sombra_suave(x + 0.5, altura(x, z) + 0.06, z + 0.4, 1.9 * esc, 1.7 * esc, alfa=0.36)
         glDisable(GL_POLYGON_OFFSET_FILL)
         glDepthMask(GL_TRUE)
@@ -137,9 +132,9 @@ class Mundo:
         glBegin(GL_QUADS)
         colocadas = 0
         intentos = 0
-        while colocadas < 650 and intentos < 20000:
+        while colocadas < A.p['pasto'] and intentos < 20000:
             intentos += 1
-            x, z = rng.uniform(-50, 50), rng.uniform(-50, 50)
+            x, z = rng.uniform(-70, 70), rng.uniform(-70, 85)
             if x * x + z * z < 11.5 ** 2 or self._cerca_camino(x, z, 1.8):
                 continue
             if any(c[0] == 'r' and c[1] - 0.8 < x < c[3] + 0.8 and c[2] - 0.8 < z < c[4] + 0.8
