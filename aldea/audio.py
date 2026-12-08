@@ -43,8 +43,8 @@ MUSICA = [   # (archivo, cuándo suena, estilo para pedirla)
     ("final_detective_pierde", "Final: aparece la Bestia", "terror"),
 ]
 EFECTOS = [  # (archivo, cuándo suena, volumen relativo)
-    ("paso_tierra", "Pasos del jugador en la plaza y los caminos", 0.18),
-    ("paso_pasto", "Pasos del jugador sobre pasto (si falta, usa paso_tierra)", 0.03),
+    ("paso_tierra", "Pasos del jugador en la plaza y los caminos", 0.12),
+    ("paso_pasto", "Pasos del jugador sobre pasto (si falta, usa paso_tierra)", 0.06),
     ("salto", "El jugador salta", 0.5),
     ("aterrizaje", "El jugador cae al suelo", 0.5),
     ("recoger", "Recoger un insumo (tronco, hueso o barro)", 0.7),
@@ -202,8 +202,8 @@ def _reproducir(snd, vol, pos=None, pan=None, maxtime=0):
     snd.set_volume(min(1.0, mayor))
     ch = snd.play(maxtime=maxtime, fade_ms=12)
     if ch is not None:
-        k = min(1.0, mayor) / mayor if mayor > 0 else 1.0
-        ch.set_volume(izq * vol * k, der * vol * k)
+        m = max(izq, der) or 1.0            # el volumen ya está en el Sound; el canal solo reparte izquierda/derecha
+        ch.set_volume(izq / m, der / m)
     return ch
 
 

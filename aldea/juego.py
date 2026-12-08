@@ -1,5 +1,6 @@
 """Ventana, ciclo principal, entrada y dibujo de cada cuadro."""
 import math
+import os
 import random
 import sys
 import pygame
@@ -177,10 +178,17 @@ class Juego:
 
     # ------------------------------------------------------------------ inicio
     def _abrir_ventana(self):
+        """Ventana normal, o pantalla completa sin bordes del tamaño del escritorio (se puede alternar en vivo)."""
         flags = pygame.OPENGL | pygame.DOUBLEBUF
         if A.pantalla_completa:
-            flags |= pygame.FULLSCREEN
-        self.real = A.tamano
+            os.environ['SDL_VIDEO_WINDOW_POS'] = '0,0'
+            os.environ.pop('SDL_VIDEO_CENTERED', None)
+            flags |= pygame.NOFRAME
+            self.real = tuple(pygame.display.get_desktop_sizes()[0])
+        else:
+            os.environ.pop('SDL_VIDEO_WINDOW_POS', None)
+            os.environ['SDL_VIDEO_CENTERED'] = '1'
+            self.real = A.tamano
         for muestras in (A.p['msaa'], 0):
             try:
                 pygame.display.gl_set_attribute(pygame.GL_MULTISAMPLEBUFFERS, 1 if muestras else 0)
@@ -272,6 +280,16 @@ class Juego:
             return
         if k == pygame.K_F12:
             self._guardar_captura("captura.png")
+        if k == pygame.K_F11:
+            A.alternar_pantalla()
+            self._abrir_ventana()
+            self._capturar_raton()
+            return
+        if k == pygame.K_F10:
+            A.siguiente_fov()
+            if p and self.estado == 'jugando':
+                p.aviso(f"Campo de visión: {A.fov}°   (F10 para cambiar)", 2.5, (0.85, 0.95, 1.0))
+            return
         if k in (pygame.K_F7, pygame.K_F8, pygame.K_F9):          # volumen: en el menú y jugando
             cual = {pygame.K_F7: 'musica', pygame.K_F8: 'efectos', pygame.K_F9: 'voces'}[k]
             v = A.bajar_volumen(cual)
@@ -291,8 +309,8 @@ class Juego:
                 A.siguiente_dificultad()
             elif k == pygame.K_F6:
                 A.siguiente_resolucion()
-            elif k == pygame.K_F11:
-                A.alternar_pantalla()
+                if not A.pantalla_completa:
+                    self._abrir_ventana()
             elif k in (pygame.K_1, pygame.K_KP1):
                 self.nueva_partida('comerciante')
             elif k in (pygame.K_2, pygame.K_KP2):
@@ -460,7 +478,7 @@ class Juego:
 
         glMatrixMode(GL_PROJECTION)
         glLoadIdentity()
-        gluPerspective(60.0 if self.camaras.modo == PRIMERA and self.estado == 'jugando' else 45.0,
+        gluPerspective(float(A.fov) if self.camaras.modo == PRIMERA and self.estado == 'jugando' else A.fov - 15.0,
                        ANCHO / ALTO, 0.12, A.p['alcance'])
         glMatrixMode(GL_MODELVIEW)
         glLoadIdentity()

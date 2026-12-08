@@ -36,7 +36,7 @@ Personalidades: miedoso (se convence con 1 pista), chismoso (cuenta todo), norma
 
 Finales: comerciante gana → la Bestia aparece sobre la muralla, se revela la verdad y su negocio se hunde; comerciante pierde → un acreedor encapuchado se lleva todo; detective gana → caso resuelto; detective pierde → aparece la Bestia.
 
-**Controles generales:** WASD mover, Shift correr, Espacio saltar, ratón mirar. **F1** primera persona (brazos y pies), **F2** segunda persona (retrovisor), **F3** tercera persona (dron), **C** alterna. **Esc** pausa (con la lista de controles), **F4** dificultad (en el menú: Fácil, Normal o Difícil cambian los insumos, el precio de los amuletos y la rapidez de la IA rival), **F5** calidad, **F6** resolución, **F7/F8/F9** volumen de música/efectos/voces (bajan de a 20 %, también jugando), **F11** pantalla completa (resolución y pantalla completa se aplican al reiniciar), Enter cierra la introducción, Esc menú.
+**Controles generales:** WASD mover, Shift correr, Espacio saltar, ratón mirar. **F1** primera persona (brazos y pies), **F2** segunda persona (retrovisor), **F3** tercera persona (dron), **C** alterna. **Esc** pausa (con la lista de controles), **F4** dificultad (en el menú: Fácil, Normal o Difícil cambian los insumos, el precio de los amuletos y la rapidez de la IA rival), **F5** calidad, **F6** resolución, **F7/F8/F9** volumen de música/efectos/voces (bajan de a 20 %, también jugando), **F10** campo de visión (POV: 60°–100°), **F11** pantalla completa (se alterna en vivo; sin bordes, del tamaño del escritorio), Enter cierra la introducción, Esc menú.
 
 ## Estructura del código
 

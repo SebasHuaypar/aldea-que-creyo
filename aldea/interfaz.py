@@ -543,11 +543,11 @@ class Interfaz:
         w, h = A.tamano
         pct = lambda v: f"{round(v * 100)} %"
         self.chico.centrado(f"F5 Calidad: {A.calidad.upper()}   ·   F6 Resolución: {w}x{h}   ·   "
-                            f"F11 Pantalla completa: {'sí' if A.pantalla_completa else 'no'}",
+                            f"F11 Pantalla completa: {'sí' if A.pantalla_completa else 'no'}   ·   F10 Visión: {A.fov}°",
                             ANCHO / 2, ALTO - 96, (1, 0.95, 0.7, 0.95))
         self.chico.centrado(f"Volumen   F7 música {pct(A.vol_musica)}   ·   F8 efectos {pct(A.vol_efectos)}   ·   "
                             f"F9 voces {pct(A.vol_voces)}", ANCHO / 2, ALTO - 72, (0.75, 0.95, 1, 0.95))
-        self.chico.centrado("Resolución, pantalla completa y suavizado se aplican al reiniciar.   Esc: salir",
+        self.chico.centrado("El suavizado de bordes se aplica al reiniciar el juego.   Esc: salir",
                             ANCHO / 2, ALTO - 44, (0.7, 0.7, 0.7, 1))
         return sobre
 
@@ -559,7 +559,7 @@ class Interfaz:
                  ("F1  F2  F3", "primera, segunda y tercera persona"),
                  ("E", "recoger · contar el chisme · vender · interrogar · analizar"),
                  ("Z  X  V", "huella, aullido, destrozo (solo de noche)"), ("B", "botas veloces"),
-                 ("F7  F8  F9", "volumen de música, efectos y voces")]
+                 ("F7  F8  F9", "volumen de música, efectos y voces"), ("F10", "campo de visión (POV)"), ("F11", "pantalla completa")]
         y = 225
         for tecla, texto in filas:
             self.chico.dibujar(tecla, ANCHO / 2 - 230, y, (1, 0.85, 0.5, 1))
