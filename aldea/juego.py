@@ -178,17 +178,9 @@ class Juego:
 
     # ------------------------------------------------------------------ inicio
     def _abrir_ventana(self):
-        """Ventana normal, o pantalla completa sin bordes del tamaño del escritorio (se puede alternar en vivo)."""
-        flags = pygame.OPENGL | pygame.DOUBLEBUF
-        if A.pantalla_completa:
-            os.environ['SDL_VIDEO_WINDOW_POS'] = '0,0'
-            os.environ.pop('SDL_VIDEO_CENTERED', None)
-            flags |= pygame.NOFRAME
-            self.real = tuple(pygame.display.get_desktop_sizes()[0])
-        else:
-            os.environ.pop('SDL_VIDEO_WINDOW_POS', None)
-            os.environ['SDL_VIDEO_CENTERED'] = '1'
-            self.real = A.tamano
+        """Ventana de Windows normal (se puede maximizar, minimizar y cambiar de tamaño). F11 = pantalla completa."""
+        flags = pygame.OPENGL | pygame.DOUBLEBUF | pygame.RESIZABLE
+        self.real = A.tamano
         for muestras in (A.p['msaa'], 0):
             try:
                 pygame.display.gl_set_attribute(pygame.GL_MULTISAMPLEBUFFERS, 1 if muestras else 0)
@@ -196,10 +188,26 @@ class Juego:
                 pygame.display.gl_set_attribute(pygame.GL_DEPTH_SIZE, 24)
                 pygame.display.set_mode(self.real, flags, vsync=1)
                 self.msaa = muestras > 0
-                return
+                break
             except pygame.error:
                 continue
-        raise RuntimeError("No se pudo crear una ventana OpenGL")
+        else:
+            raise RuntimeError("No se pudo crear una ventana OpenGL")
+        if A.pantalla_completa and not self.captura:
+            self._aplicar_pantalla()
+
+    def _aplicar_pantalla(self):
+        """Pantalla completa del escritorio o ventana normal, sin recrear el contexto OpenGL."""
+        try:
+            from pygame._sdl2.video import Window
+            ventana = Window.from_display_module()
+            if A.pantalla_completa:
+                ventana.set_fullscreen(desktop=True)
+            else:
+                ventana.set_windowed()
+                ventana.size = A.tamano
+        except Exception as e:                      # versión de pygame sin esa función
+            print("[pantalla] no se pudo cambiar:", e)
 
     def _configurar_gl(self):
         glEnable(GL_DEPTH_TEST)
@@ -282,7 +290,7 @@ class Juego:
             self._guardar_captura("captura.png")
         if k == pygame.K_F11:
             A.alternar_pantalla()
-            self._abrir_ventana()
+            self._aplicar_pantalla()
             self._capturar_raton()
             return
         if k == pygame.K_F10:
@@ -310,7 +318,7 @@ class Juego:
             elif k == pygame.K_F6:
                 A.siguiente_resolucion()
                 if not A.pantalla_completa:
-                    self._abrir_ventana()
+                    self._aplicar_pantalla()
             elif k in (pygame.K_1, pygame.K_KP1):
                 self.nueva_partida('comerciante')
             elif k in (pygame.K_2, pygame.K_KP2):
@@ -471,6 +479,8 @@ class Juego:
 
     # ------------------------------------------------------------------ dibujo
     def _dibujar(self):
+        if not self.captura:
+            self.real = tuple(pygame.display.get_window_size())      # sigue al tamaño actual de la ventana
         glViewport(0, 0, *self.real)
         glClearColor(*self.ambiente.color_niebla(), 1.0)
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
@@ -479,7 +489,7 @@ class Juego:
         glMatrixMode(GL_PROJECTION)
         glLoadIdentity()
         gluPerspective(float(A.fov) if self.camaras.modo == PRIMERA and self.estado == 'jugando' else A.fov - 15.0,
-                       ANCHO / ALTO, 0.12, A.p['alcance'])
+                       self.real[0] / max(1, self.real[1]), 0.12, A.p['alcance'])
         glMatrixMode(GL_MODELVIEW)
         glLoadIdentity()
         p = self.partida
@@ -628,7 +638,7 @@ class Juego:
     def _raton_logico(self):
         """Posición del ratón en las coordenadas 1280x720 de la interfaz."""
         mx, my = pygame.mouse.get_pos()
-        ancho, alto = pygame.display.get_surface().get_size()
+        ancho, alto = self.real
         return mx * ANCHO / ancho, my * ALTO / alto
 
     def _interfaz(self):
