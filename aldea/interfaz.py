@@ -266,7 +266,7 @@ class Interfaz:
             else:
                 actual = (actual + " " + p).strip()
         lineas.append(actual)
-        h = 52 + 20 * len(lineas)
+        h = max(72, 52 + 20 * len(lineas))
         rect(x0, 8, w, h, (0, 0, 0, 0.58))
         self.chico.dibujar(etiqueta, x0 + 12, 12, col)
         # barra de la jornada con las tres fases
@@ -311,74 +311,113 @@ class Interfaz:
             if a.burbuja[1] <= 0:
                 self.chico.centrado(f"{a.nombre} · {a.personalidad}", p[0], p[1] - 22, col)
 
-    def intro(self, partida):
-        rect(0, 0, ANCHO, ALTO, (0, 0, 0, 0.62))
-        mer = partida.rol == "comerciante"
-        self.grande.centrado("COMERCIANTE" if mer else "DETECTIVE", ANCHO / 2, 50, (1, 0.85, 0.45, 1) if mer else (0.55, 0.9, 1, 1))
-        lineas = [(texto.format(deuda=reglas.DEUDA), col) for texto, col in guion.INTRO[partida.rol]]
-        y = 150
-        for texto, col in lineas:
-            if col:
-                self.medio.centrado(texto, ANCHO / 2, y, col)
-            y += 36
-        self.chico.centrado("Mover WASD · Correr Shift · Saltar Espacio · Cámaras F1/F2/F3 · E acción · flecha y haz celeste = objetivo",
-                            ANCHO / 2, ALTO - 120, (0.85, 0.9, 1, 1))
-        k = 0.6 + 0.4 * math.sin(partida.reloj * 3 + 0.0) if hasattr(partida, "reloj") else 1
-        self.medio.centrado("Pulsa Enter para empezar", ANCHO / 2, ALTO - 80, (1, 1, 1, 0.5 + 0.5 * abs(math.sin(self.tick))))
+    DURACION_NARRACION = 19.0
+
+    def subtitulos(self, partida):
+        """Historia del rol como subtítulos mientras suena el narrador; el jugador ya puede moverse."""
+        if partida.narracion_saltada:
+            return
+        textos = [t.format(deuda=reglas.DEUDA) for t, col in guion.INTRO[partida.rol][:3]]
+        total = sum(len(t) for t in textos)
+        t0, ahora = 0.0, partida.reloj
+        for texto in textos:
+            dur = self.DURACION_NARRACION * len(texto) / total
+            if t0 <= ahora < t0 + dur + 0.4:
+                a = min(1.0, (ahora - t0) / 0.5, (t0 + dur + 0.4 - ahora) / 0.5)
+                ancho = self.medio.ancho(texto) + 40
+                rect(ANCHO / 2 - ancho / 2, ALTO - 250, ancho, 44, (0, 0, 0, 0.55 * max(0.0, a)))
+                self.medio.centrado(texto, ANCHO / 2, ALTO - 242, (1, 1, 1, max(0.0, a)))
+                self.chico.centrado("Enter: saltar la narración", ANCHO / 2, ALTO - 202, (1, 1, 1, 0.6))
+                return
+            t0 += dur
+        partida.narracion_saltada = True
 
     def transicion(self, partida):
-        """Fundido a negro cuando amanece un nuevo día."""
+        """Fundido a negro cuando amanece un nuevo día, con el resumen de la noche anterior."""
         if partida.transicion > 0:
             a = min(1.0, partida.transicion / 1.4)
             rect(0, 0, ANCHO, ALTO, (0, 0, 0, a))
-            if partida.ronda > 1 or True:
-                self.grande.centrado(f"Día {partida.ronda}", ANCHO / 2, ALTO / 2 - 40, (1, 0.95, 0.8, a))
+            self.grande.centrado(f"Día {partida.ronda}", ANCHO / 2, ALTO / 2 - 60, (1, 0.95, 0.8, a))
+            if partida.ronda > 1:
+                if partida.rol == "comerciante":
+                    r = f"Llevas ${partida.dinero} de ${reglas.DEUDA}  ·  {partida.n_convencidos()} aldeanos creen en la Bestia"
+                else:
+                    r = f"Pistas desmentidas: {partida.desmentidas}/3  ·  {partida.n_convencidos()} aldeanos ya creen en la Bestia"
+                self.medio.centrado(r, ANCHO / 2, ALTO / 2 + 20, (1, 1, 1, a))
 
     # ------------------------------------------------------------------ HUD
+    def tecla(self, letra, x, y, activa=True, w=34):
+        """Dibuja una tecla (para indicar qué pulsar)."""
+        rect(x, y + 3, w, 32, (0, 0, 0, 0.6))
+        rect(x, y, w, 32, (0.95, 0.95, 0.9, 1) if activa else (0.35, 0.35, 0.38, 0.9))
+        rect(x + 2, y + 2, w - 4, 28, (0.2, 0.2, 0.25, 1) if activa else (0.15, 0.15, 0.18, 0.9))
+        self.medio.centrado(letra, x + w / 2, y + 3, (1, 1, 1, 1) if activa else (0.5, 0.5, 0.5, 1))
+
     def hud(self, partida, camaras, fps):
         j = partida.jugador
-        # panel superior izquierdo
-        rect(12, 10, 310, 138, (0, 0, 0, 0.5))
-        rol = "COMERCIANTE" if partida.rol == "comerciante" else "DETECTIVE"
-        self.medio.dibujar(f"{rol}  ·  Noche {partida.ronda}/{reglas.RONDAS}", 22, 14, (1, 0.9, 0.55, 1))
-        barra(22, 46, 290, 10, partida.t / reglas.RONDA_SEG, (0.55, 0.65, 1.0) if partida.t < 70 else (1.0, 0.5, 0.3))
-        if partida.rol == "comerciante":
-            self.chico.dibujar(f"Dinero: ${partida.dinero}  /  Deuda: ${reglas.DEUDA}", 22, 62, (1, 0.95, 0.6, 1))
-            barra(22, 84, 290, 10, partida.dinero / reglas.DEUDA, (1.0, 0.8, 0.2))
-            inv = partida.inv
-            self.chico.dibujar(f"Troncos {inv['troncos']}   Huesos {inv['huesos']}   Barro {inv['barro']}",
-                               22, 100, (0.9, 1, 0.9, 1))
-            self.chico.dibujar("Z huella · X aullido · V destrozo · B botas ($40)", 22, 122, (0.8, 0.85, 1, 1))
+        mer = partida.rol == "comerciante"
+        # panel superior izquierdo, compacto
+        rect(12, 10, 292, 92 if mer else 78, (0, 0, 0, 0.5))
+        rol = "COMERCIANTE" if mer else "DETECTIVE"
+        self.medio.dibujar(f"{rol}", 22, 12, (1, 0.9, 0.55, 1) if mer else (0.55, 0.9, 1, 1))
+        self.chico.dibujar(f"Noche {partida.ronda}/{reglas.RONDAS}", 214, 17, (1, 1, 1, 0.8))
+        if mer:
+            circulo(32, 54, 8, (1.0, 0.8, 0.2, 1), 14)
+            barra(48, 46, 244, 16, partida.dinero / reglas.DEUDA, (1.0, 0.8, 0.2))
+            self.chico.centrado(f"${partida.dinero} / ${reglas.DEUDA}", 170, 45, (1, 1, 1, 1))
+            for i, (k, col) in enumerate((("troncos", (0.7, 0.5, 0.3)), ("huesos", (0.9, 0.9, 0.8)),
+                                          ("barro", (0.6, 0.4, 0.3)))):
+                x = 24 + i * 92
+                rect(x, 73, 14, 14, col + (1,))
+                self.chico.dibujar(f"{partida.inv[k]}  {k}", x + 20, 70, (1, 1, 1, 1))
         else:
-            self.chico.dibujar(f"Pistas desmentidas: {partida.desmentidas}/3", 22, 62, (0.6, 1, 0.7, 1))
-            barra(22, 84, 290, 10, partida.desmentidas / 3, (0.4, 0.9, 0.5))
-            self.chico.dibujar("Mantén E junto a una pista para analizarla", 22, 100, (0.9, 1, 0.9, 1))
-            self.chico.dibujar("Puntos rojos del mapa = pistas cercanas", 22, 122, (0.8, 0.85, 1, 1))
+            barra(22, 46, 270, 16, partida.desmentidas / 3, (0.4, 0.9, 0.5))
+            self.chico.centrado(f"Pistas desmentidas  {partida.desmentidas} / 3", 157, 45, (1, 1, 1, 1))
         # creencia colectiva (regla de tres)
         vistos = partida.tipos_vistos()
-        x0 = ANCHO - 330
-        rect(x0 - 10, 10, 320, 104, (0, 0, 0, 0.5))
-        self.medio.dibujar("Creencia en la Bestia", x0, 14, (1, 0.6, 0.5, 1))
+        x0 = ANCHO - 320
+        rect(x0 - 10, 10, 310, 92, (0, 0, 0, 0.5))
+        self.medio.dibujar("La aldea cree...", x0, 12, (1, 0.6, 0.5, 1))
         for i, t in enumerate(reglas.TIPOS):
             col = (1.0, 0.45, 0.3, 1) if t in vistos else (0.3, 0.3, 0.3, 0.9)
-            rect(x0 + i * 100, 46, 90, 22, col)
-            self.chico.centrado(t, x0 + i * 100 + 45, 48, (1, 1, 1, 1))
+            rect(x0 + i * 98, 44, 90, 18, col)
+            self.chico.centrado(t, x0 + i * 98 + 45, 43, (1, 1, 1, 1))
         nc = partida.n_convencidos()
-        self.chico.dibujar(f"Convencidos: {nc}/{len(partida.aldeanos)}  (con 3 cree la aldea entera)", x0, 76,
-                           (1, 0.9, 0.8, 1))
-        if partida.colectiva():
-            self.chico.dibujar("¡LA ALDEA CREE EN LA BESTIA!", x0, 94, (1.0, 0.35, 0.25, 1))
-        # indicaciones contextuales
-        sugerencia = self._sugerencia(partida)
-        if sugerencia:
-            self.medio.centrado(sugerencia, ANCHO / 2, ALTO - 90, (1, 1, 1, 1))
+        barra(x0, 72, 290, 14, nc / 3.0, (1.0, 0.4, 0.3))
+        self.chico.centrado(f"{nc} convencidos" + ("  ·  ¡LA ALDEA CREE!" if partida.colectiva() else "  (3 = toda la aldea)"),
+                            x0 + 145, 70, (1, 1, 1, 1))
+        # teclas de fabricación (comerciante): se apagan si faltan insumos
+        if mer:
+            from . import reglas as R
+            x = 18
+            for letra, tipo in (("Z", "huella"), ("X", "aullido"), ("V", "destrozo")):
+                ok = all(partida.inv[k] >= v for k, v in R.RECETAS[tipo].items())
+                self.tecla(letra, x, ALTO - 78, ok)
+                self.chico.dibujar(tipo, x + 40, ALTO - 70, (1, 1, 1, 1) if ok else (0.55, 0.55, 0.55, 1))
+                x += 40 + self.chico.ancho(tipo) + 18
+            ok = partida.dinero >= 40 and not partida.botas
+            self.tecla("B", x, ALTO - 78, ok)
+            self.chico.dibujar("botas $40" if not partida.botas else "botas ✓", x + 40, ALTO - 70,
+                               (1, 1, 1, 1) if ok else (0.55, 0.55, 0.55, 1))
+        # indicación contextual: la tecla que toca ahora
+        sug = self._sugerencia(partida)
+        if sug:
+            letra, texto = sug
+            ancho = self.medio.ancho(texto) + 70
+            x = ANCHO / 2 - ancho / 2
+            rect(x - 8, ALTO - 124, ancho + 16, 46, (0, 0, 0, 0.6))
+            if letra:
+                self.tecla(letra, x, ALTO - 118, True, 34 if len(letra) == 1 else 90)
+                self.medio.dibujar(texto, x + (46 if len(letra) == 1 else 102), ALTO - 114, (1, 1, 1, 1))
+            else:
+                self.medio.centrado(texto, ANCHO / 2, ALTO - 114, (1, 1, 1, 1))
         # avisos
         y = ALTO - 160
         for texto, seg, col in reversed(partida.avisos):
             self.chico.centrado(texto, ANCHO / 2, y, (*col, min(1.0, seg)))
             y -= 22
         self.chico.dibujar(f"{NOMBRES[camaras.modo]}  [F1 F2 F3 / C]   ·   {fps:.0f} FPS", 14, ALTO - 26,
-                           (1, 1, 1, 0.8))
+                           (1, 1, 1, 0.55))
         self.minimapa(partida, camaras.yaw)
         self.objetivo(partida, camaras)
         self.etiquetas_aldeanos(partida, camaras)
@@ -387,57 +426,80 @@ class Interfaz:
             rect(ANCHO / 2 - 8, ALTO / 2 - 1, 16, 2, (1, 1, 1, 0.5))
 
     def _sugerencia(self, partida):
+        """(tecla, texto) de lo que se puede hacer justo aquí, o None."""
         if partida.rol == "comerciante":
             r = partida.recurso_cercano()
             if r:
-                return f"E: recoger {r.tipo}"
+                return "E", f"recoger {r.tipo}"
+            if partida.pista_cercana() and any(q.progreso > 0 for q in partida.activas()):
+                return "E", "reforzar la pista (1 tronco)"
             a = partida.cliente_cercano()
             if a:
                 if a.convencido and a.compras < 3:
-                    return f"E: vender amuleto a {a.nombre} (${partida.precio(a)})"
-                return f"{a.nombre} ({reglas.PERSONALIDADES[a.personalidad]['texto']})"
+                    return "E", f"vender amuleto a {a.nombre} (${partida.precio(a)})"
+                return None, f"{a.nombre} ({reglas.PERSONALIDADES[a.personalidad]['texto']})"
         else:
             p = partida.pista_cercana()
             if p:
-                return f"Mantén E: analizar la pista ({p.tipo})"
-        return ""
+                return "E", f"mantén para analizar la pista ({p.tipo})"
+            a = partida.cliente_cercano()
+            if a:
+                return "E", f"interrogar a {a.nombre}"
+        return None
 
     # ------------------------------------------------------------------ menú
-    def menu(self, t):
-        rect(0, 0, ANCHO, ALTO, (0, 0, 0, 0.45))
-        self.grande.centrado("La Aldea Que Creyó", ANCHO / 2, 70, (1, 0.9, 0.6, 1))
-        self.medio.centrado("El precio de una mentira", ANCHO / 2, 140, (1, 1, 1, 0.9))
-        rect(ANCHO / 2 - 330, 196, 660, 330, (0, 0, 0, 0.62))
-        lineas = [
-            ("Un rumor repetido por tres personas se vuelve verdad.", (1, 1, 1, 1)),
-            ("La Bestia no existe. Tú decides si hacerla creer... o desenmascararla.", (1, 1, 1, 1)),
-            ("", None),
-            (f"1  ·  COMERCIANTE: eres el único sin clientes y debes ${reglas.DEUDA}.", (1, 0.85, 0.4, 1)),
-            ("      Recoge recursos, fabrica pistas falsas y véndeles protección.", (0.9, 0.9, 0.9, 1)),
-            ("2  ·  DETECTIVE: desmiente 3 pistas falsas antes de la noche final.", (0.55, 0.9, 1, 1)),
-            ("      Si la noche llega primero, la Bestia 'aparecerá'.", (0.9, 0.9, 0.9, 1)),
-            ("", None),
-            ("Cámaras: F1 primera persona · F2 segunda (retrovisor) · F3 tercera (dron) · C cambia", (0.8, 0.9, 1, 1)),
-            ("Mover: WASD · Mirar: ratón (1ª y 2ª) o clic derecho o Q/R (3ª) · E: acción", (0.8, 0.9, 1, 1)),
-        ]
-        y = 216
-        for texto, col in lineas:
-            if col:
-                self.chico.centrado(texto, ANCHO / 2, y, col)
-            y += 26
-        k = 0.6 + 0.4 * math.sin(t * 3)
-        self.medio.centrado("Pulsa 1 (Comerciante) o 2 (Detective)", ANCHO / 2, 546, (1, 1, 1, k))
+    TARJETAS = (
+        dict(rol="comerciante", titulo="COMERCIANTE", gancho="Inventa un monstruo. Véndeles el miedo.",
+             color=(1.0, 0.8, 0.3), tecla="1",
+             puntos=("Fabrica huellas, aullidos y destrozos falsos", "Haz que la aldea crea en la Bestia",
+                     "Véndeles amuletos y paga tu deuda")),
+        dict(rol="detective", titulo="DETECTIVE", gancho="Todos creen en la Bestia. Tú no.",
+             color=(0.5, 0.85, 1.0), tecla="2",
+             puntos=("Recorre los caminos y encuentra las pistas", "Interroga a los aldeanos",
+                     "Desmiéntelas antes de la noche final")),
+    )
+
+    @staticmethod
+    def rect_tarjeta(i):
+        return ANCHO / 2 - 460 + i * 480, 235, 440, 270
+
+    def menu(self, t, raton=None):
+        """Menú principal. Devuelve el índice de la tarjeta bajo el ratón (o None)."""
+        rect(0, 0, ANCHO, 210, (0, 0, 0, 0.55))
+        rect(0, ALTO - 190, ANCHO, 190, (0, 0, 0, 0.6))
+        self.grande.centrado("La Aldea Que Creyó", ANCHO / 2, 50, (1, 0.9, 0.6, 1))
+        self.medio.centrado("El precio de una mentira", ANCHO / 2, 122, (1, 1, 1, 0.9))
+        self.chico.centrado("Un rumor repetido por tres personas se vuelve verdad. La Bestia no existe.",
+                            ANCHO / 2, 160, (0.85, 0.85, 0.85, 1))
+        sobre = None
+        for i, c in enumerate(self.TARJETAS):
+            x, y, w, h = self.rect_tarjeta(i)
+            hover = raton is not None and x <= raton[0] <= x + w and y <= raton[1] <= y + h
+            if hover:
+                sobre = i
+            col = c["color"]
+            salto = -6 if hover else 0
+            y += salto
+            rect(x - 3, y - 3, w + 6, h + 6, (*col, 0.9 if hover else 0.35))
+            rect(x, y, w, h, (0.05, 0.05, 0.08, 0.93))
+            rect(x, y, w, 62, (*col, 0.25 if not hover else 0.45))
+            self.grande.centrado(c["tecla"], x + 38, y - 2, (*col, 0.9))
+            self.medio.centrado(c["titulo"], x + w / 2 + 14, y + 16, (*col, 1))
+            self.medio.centrado(c["gancho"], x + w / 2, y + 82, (1, 1, 1, 1))
+            for k, p in enumerate(c["puntos"]):
+                self.chico.centrado("·  " + p, x + w / 2, y + 140 + k * 26, (0.85, 0.88, 0.9, 1))
+            self.medio.centrado("JUGAR" if hover else "clic o pulsa " + c["tecla"], x + w / 2, y + h - 44,
+                                (*col, 1.0 if hover else 0.55 + 0.25 * math.sin(t * 3)))
         w, h = A.tamano
-        rect(ANCHO / 2 - 330, 590, 660, 106, (0, 0, 0, 0.55))
-        self.chico.centrado(f"F5  Calidad gráfica: {A.calidad.upper()}  (baja = para PCs modestos)", ANCHO / 2, 598,
-                            (1, 0.95, 0.7, 1))
-        self.chico.centrado(f"F6  Resolución: {w}x{h}      F11  Pantalla completa: {'SÍ' if A.pantalla_completa else 'NO'}",
-                            ANCHO / 2, 622, (1, 0.95, 0.7, 1))
         pct = lambda v: f"{round(v * 100)} %"
-        self.chico.centrado(f"Volumen:  F7 Música {pct(A.vol_musica)}    F8 Efectos {pct(A.vol_efectos)}    "
-                            f"F9 Voces {pct(A.vol_voces)}", ANCHO / 2, 646, (0.75, 0.95, 1, 1))
-        self.chico.centrado("La resolución, la pantalla completa y el suavizado se aplican al reiniciar el juego.",
-                            ANCHO / 2, 670, (0.8, 0.8, 0.8, 1))
+        self.chico.centrado(f"F5 Calidad: {A.calidad.upper()}   ·   F6 Resolución: {w}x{h}   ·   "
+                            f"F11 Pantalla completa: {'sí' if A.pantalla_completa else 'no'}",
+                            ANCHO / 2, ALTO - 96, (1, 0.95, 0.7, 0.95))
+        self.chico.centrado(f"Volumen   F7 música {pct(A.vol_musica)}   ·   F8 efectos {pct(A.vol_efectos)}   ·   "
+                            f"F9 voces {pct(A.vol_voces)}", ANCHO / 2, ALTO - 72, (0.75, 0.95, 1, 0.95))
+        self.chico.centrado("Resolución, pantalla completa y suavizado se aplican al reiniciar.   Esc: salir",
+                            ANCHO / 2, ALTO - 44, (0.7, 0.7, 0.7, 1))
+        return sobre
 
     # ------------------------------------------------------------------ finales
     def final(self, partida):
@@ -455,4 +517,4 @@ class Interfaz:
                 self.medio.centrado(texto, ANCHO / 2, y, (1, 1, 1, a))
                 y += 36
         if t > pasos[-1][0] + 4:
-            self.chico.centrado("Enter: volver al menú    ·    Esc: salir", ANCHO / 2, ALTO - 40, (1, 1, 1, 0.9))
+            self.chico.centrado("R: jugar con el otro rol    ·    Enter: menú    ·    Esc: salir", ANCHO / 2, ALTO - 40, (1, 1, 1, 0.9))

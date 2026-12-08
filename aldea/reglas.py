@@ -146,7 +146,10 @@ class Partida:
         self.pistas, self.recursos = [], []
         self.ronda, self.t = 1, 0.0
         self.fase = "jugando"               # jugando | gano | perdio
-        self.intro = True                   # pantalla de presentación (el tiempo no corre)
+        self.intro = False                  # (ya no hay pantalla de presentación: la historia va de subtítulos)
+        self.narracion_saltada = False
+        self.recorrido = 0.0                # metros caminados (para el tutorial)
+        self._ult = None
         self.fabricadas = 0
         self.vendidas = 0
         self.razon = ""
@@ -400,6 +403,9 @@ class Partida:
             return
         self.t += dt
         self.reloj += dt
+        if self._ult is not None:
+            self.recorrido += math.hypot(self.jugador.x - self._ult[0], self.jugador.z - self._ult[1])
+        self._ult = (self.jugador.x, self.jugador.z)
         if self.t >= RONDA_SEG:
             if self.ronda >= RONDAS:
                 self.t = RONDA_SEG
@@ -623,6 +629,13 @@ class Partida:
         return min(self.mundo.entradas, key=lambda e: (e[0] - j.x) ** 2 + (e[1] - j.z) ** 2)
 
     def objetivo(self):
+        """(texto, (x, z) o None). El primer minuto es un tutorial: primero caminar hacia la flecha."""
+        texto, destino = self._objetivo()
+        if self.ronda == 1 and self.recorrido < 8.0 and self.reloj < 40:
+            return ("Camina con W A S D hacia la flecha celeste (Shift corre · Espacio salta · ratón mira)", destino)
+        return texto, destino
+
+    def _objetivo(self):
         """(texto, (x, z) o None): lo siguiente que debería hacer el jugador, siempre claro."""
         j = self.jugador
         dist = lambda o: (o.x - j.x) ** 2 + (o.z - j.z) ** 2

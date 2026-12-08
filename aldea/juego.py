@@ -98,6 +98,7 @@ class Juego:
         self.vendedores = []
         self.fps = 60.0
         self.bestia_t = 0.0
+        self.tarjeta = None
         self._paso = 0              # para sonar un paso cada vez que el pie toca el suelo
         self._en_aire = False
         self._final_i = 0           # líneas del final ya narradas
@@ -160,7 +161,7 @@ class Juego:
         self.estado = 'jugando'
         self.bestia_t = 0.0
         self._final_i = self._final_ef = 0
-        if self.partida.intro:
+        if not (self.captura or self.args.get('bot')):
             audio.narrar(f"intro_{rol}")
         self._capturar_raton()
 
@@ -227,6 +228,10 @@ class Juego:
                 self.corriendo = False
             elif e.type == pygame.KEYDOWN:
                 self._tecla(e.key)
+            elif self.estado == 'menu' and e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
+                if self.tarjeta is not None:
+                    audio.efecto('clic')
+                    self.nueva_partida(('comerciante', 'detective')[self.tarjeta])
             elif self.estado == 'jugando' and e.type == pygame.MOUSEBUTTONDOWN and e.button == 3:
                 self.arrastrando = True
             elif e.type == pygame.MOUSEBUTTONUP and e.button == 3:
@@ -296,6 +301,12 @@ class Juego:
                 audio.efecto('clic')
                 audio.callar_narrador()
                 self._capturar_raton()
+            elif k == pygame.K_r and p.tiempo_final > 6:
+                audio.callar_narrador()
+                self.nueva_partida('detective' if p.rol == 'comerciante' else 'comerciante')
+        elif k == pygame.K_RETURN:
+            audio.callar_narrador()
+            p.narracion_saltada = True
         elif k == pygame.K_SPACE:
             if p.jugador.hs <= 0.001:
                 audio.efecto('salto')
@@ -575,11 +586,17 @@ class Juego:
         glEnable(GL_TEXTURE_2D)
         glColor3f(1, 1, 1)
 
+    def _raton_logico(self):
+        """Posición del ratón en las coordenadas 1280x720 de la interfaz."""
+        mx, my = pygame.mouse.get_pos()
+        ancho, alto = pygame.display.get_surface().get_size()
+        return mx * ANCHO / ancho, my * ALTO / alto
+
     def _interfaz(self):
         ui = self.ui
         ui.inicio()
         if self.estado == 'menu':
-            ui.menu(self.tiempo)
+            self.tarjeta = ui.menu(self.tiempo, self._raton_logico())
         else:
             p = self.partida
             ui.burbujas(p.aldeanos + [p.ia], p)
@@ -588,8 +605,7 @@ class Juego:
             if p.fase == 'jugando':
                 ui.hud(p, self.camaras, self.fps)
                 ui.transicion(p)
-                if p.intro:
-                    ui.intro(p)
+                ui.subtitulos(p)
             else:
                 ui.final(p)
         ui.fin()
