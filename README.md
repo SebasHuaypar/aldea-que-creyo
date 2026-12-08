@@ -81,7 +81,10 @@ Finales: comerciante gana → la Bestia aparece sobre la muralla, se revela la v
 - Efectos: 8/25 listos (pasos en tierra y pasto, aterrizaje, fabricar huella/aullido/destrozo, reforzar,
   pista perdida). **Pendientes:** clic, recoger, venta, análisis, desmentida, ambiente día/noche, campanas,
   aullido lejano, rugido, transición de día, salto, interrogar, botas, convencido, rumor, pasos del acreedor.
-- Voces: pendientes.
+- Voces: 65/70 listas (ElevenLabs, una tirada por voz cortada en sus pausas; textos en
+  [docs/voces_elevenlabs.md](docs/voces_elevenlabs.md)). **Pendientes:** 5 frases de la aldeana
+  (`mujer_vi_algo`, `mujer_no_se`, `mujer_ya_protegido`, `mujer_dame_un_momento`, `mujer_dame_amuleto`).
+  Mientras falten, esas frases solo se ven en la burbuja cuando las dice una aldeana.
 
 ### 1. Música (Suno), en bucle
 - Menú / introducción: tema misterioso y tranquilo.
