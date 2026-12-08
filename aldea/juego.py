@@ -101,7 +101,7 @@ class Juego:
         self.bestia_t = 0.0
         self.tarjeta = None
         self.pausa = False
-        self._cambiar_pantalla = False
+        self._reiniciar_pendiente = False
         self._paso = 0              # para sonar un paso cada vez que el pie toca el suelo
         self._en_aire = False
         self._final_i = 0           # líneas del final ya narradas
@@ -179,9 +179,19 @@ class Juego:
 
     # ------------------------------------------------------------------ inicio
     def _abrir_ventana(self):
-        """Ventana de Windows normal (se puede maximizar, minimizar y cambiar de tamaño). F11 = pantalla completa."""
-        flags = pygame.OPENGL | pygame.DOUBLEBUF | pygame.RESIZABLE
-        self.real = A.tamano
+        """Ventana de Windows normal (maximizable, redimensionable) o pantalla completa sin bordes del tamaño del escritorio.
+        El cambio entre ambas se hace reiniciando el juego (cambiar la ventana en vivo cierra SDL en algunos equipos)."""
+        flags = pygame.OPENGL | pygame.DOUBLEBUF
+        if A.pantalla_completa:
+            os.environ['SDL_VIDEO_WINDOW_POS'] = '0,0'
+            os.environ.pop('SDL_VIDEO_CENTERED', None)
+            flags |= pygame.NOFRAME
+            self.real = tuple(pygame.display.get_desktop_sizes()[0])
+        else:
+            os.environ.pop('SDL_VIDEO_WINDOW_POS', None)
+            os.environ['SDL_VIDEO_CENTERED'] = '1'
+            flags |= pygame.RESIZABLE
+            self.real = A.tamano
         for muestras in (A.p['msaa'], 0):
             try:
                 pygame.display.gl_set_attribute(pygame.GL_MULTISAMPLEBUFFERS, 1 if muestras else 0)
@@ -189,38 +199,16 @@ class Juego:
                 pygame.display.gl_set_attribute(pygame.GL_DEPTH_SIZE, 24)
                 pygame.display.set_mode(self.real, flags, vsync=1)
                 self.msaa = muestras > 0
-                break
+                return
             except pygame.error:
                 continue
-        else:
-            raise RuntimeError("No se pudo crear una ventana OpenGL")
-        if A.pantalla_completa and not self.captura:
-            self._aplicar_pantalla()
+        raise RuntimeError("No se pudo crear una ventana OpenGL")
 
-    def _alternar_pantalla(self):
-        self._cambiar_pantalla = False
-        pygame.event.set_grab(False)
-        pygame.mouse.set_visible(True)
-        A.alternar_pantalla()
-        self._aplicar_pantalla()
-        for _ in range(3):
-            pygame.event.pump()
-        pygame.event.clear()
-        self.real = tuple(pygame.display.get_window_size())
-        self._capturar_raton()
-
-    def _aplicar_pantalla(self):
-        """Pantalla completa del escritorio o ventana normal, sin recrear el contexto OpenGL."""
-        try:
-            from pygame._sdl2.video import Window
-            ventana = Window.from_display_module()
-            if A.pantalla_completa:
-                ventana.set_fullscreen(desktop=True)
-            else:
-                ventana.set_windowed()
-                ventana.size = A.tamano
-        except Exception as e:                      # versión de pygame sin esa función
-            print("[pantalla] no se pudo cambiar:", e)
+    def _reiniciar(self):
+        """Vuelve a abrir el juego (para aplicar pantalla completa o resolución)."""
+        pygame.mixer.quit()
+        pygame.quit()
+        os.execv(sys.executable, [sys.executable] + sys.argv)
 
     def _configurar_gl(self):
         glEnable(GL_DEPTH_TEST)
@@ -242,8 +230,8 @@ class Juego:
             dt = min(self.reloj.tick(FPS) / 1000.0, 0.05)
             self.fps = self.fps * 0.95 + (1.0 / max(dt, 1e-3)) * 0.05
             self._eventos()
-            if self._cambiar_pantalla:
-                self._alternar_pantalla()
+            if self._reiniciar_pendiente:
+                self._reiniciar()
             self._actualizar(dt)
             self._sonidos(dt)
             self._dibujar()
@@ -306,7 +294,11 @@ class Juego:
         if k == pygame.K_F12:
             self._guardar_captura("captura.png")
         if k == pygame.K_F11:
-            self._cambiar_pantalla = True          # se hace fuera del bucle de eventos (si no, SDL se cae)
+            if self.estado == 'menu':
+                A.alternar_pantalla()
+                self._reiniciar_pendiente = True       # se reinicia fuera del bucle de eventos
+            elif p:
+                p.aviso("F11 solo desde el menú principal (Esc, luego M): se reinicia el juego.", 3.5, (1, 0.85, 0.6))
             return
         if k == pygame.K_F10:
             A.siguiente_fov()
@@ -336,7 +328,7 @@ class Juego:
             elif k == pygame.K_F6:
                 A.siguiente_resolucion()
                 if not A.pantalla_completa:
-                    self._aplicar_pantalla()
+                    self._reiniciar_pendiente = True
             elif k in (pygame.K_1, pygame.K_KP1):
                 self.nueva_partida('comerciante')
             elif k in (pygame.K_2, pygame.K_KP2):
@@ -498,7 +490,7 @@ class Juego:
     # ------------------------------------------------------------------ dibujo
     def _dibujar(self):
         if not self.captura:
-            self.real = tuple(pygame.display.get_window_size())      # sigue al tamaño actual de la ventana
+            self.real = tuple(pygame.display.get_window_size())      # sigue al tamaño actual de la ventana (si la maximizan)
         glViewport(0, 0, *self.real)
         glClearColor(*self.ambiente.color_niebla(), 1.0)
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
