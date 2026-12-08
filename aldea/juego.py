@@ -101,6 +101,7 @@ class Juego:
         self.bestia_t = 0.0
         self.tarjeta = None
         self.pausa = False
+        self._cambiar_pantalla = False
         self._paso = 0              # para sonar un paso cada vez que el pie toca el suelo
         self._en_aire = False
         self._final_i = 0           # líneas del final ya narradas
@@ -196,6 +197,18 @@ class Juego:
         if A.pantalla_completa and not self.captura:
             self._aplicar_pantalla()
 
+    def _alternar_pantalla(self):
+        self._cambiar_pantalla = False
+        pygame.event.set_grab(False)
+        pygame.mouse.set_visible(True)
+        A.alternar_pantalla()
+        self._aplicar_pantalla()
+        for _ in range(3):
+            pygame.event.pump()
+        pygame.event.clear()
+        self.real = tuple(pygame.display.get_window_size())
+        self._capturar_raton()
+
     def _aplicar_pantalla(self):
         """Pantalla completa del escritorio o ventana normal, sin recrear el contexto OpenGL."""
         try:
@@ -229,6 +242,8 @@ class Juego:
             dt = min(self.reloj.tick(FPS) / 1000.0, 0.05)
             self.fps = self.fps * 0.95 + (1.0 / max(dt, 1e-3)) * 0.05
             self._eventos()
+            if self._cambiar_pantalla:
+                self._alternar_pantalla()
             self._actualizar(dt)
             self._sonidos(dt)
             self._dibujar()
@@ -279,7 +294,9 @@ class Juego:
                 self._capturar_raton()
             return
         if self.pausa and self.estado == 'jugando':
-            if k == pygame.K_m:
+            if k == pygame.K_q:
+                self.corriendo = False
+            elif k == pygame.K_m:
                 self.pausa = False
                 self.estado = 'menu'
                 audio.callar_narrador()
@@ -289,9 +306,7 @@ class Juego:
         if k == pygame.K_F12:
             self._guardar_captura("captura.png")
         if k == pygame.K_F11:
-            A.alternar_pantalla()
-            self._aplicar_pantalla()
-            self._capturar_raton()
+            self._cambiar_pantalla = True          # se hace fuera del bucle de eventos (si no, SDL se cae)
             return
         if k == pygame.K_F10:
             A.siguiente_fov()
@@ -306,6 +321,9 @@ class Juego:
                 nombre = {'musica': 'música', 'efectos': 'efectos', 'voces': 'voces'}[cual]
                 p.aviso(f"Volumen de {nombre}: {round(v * 100)} %   (F7 música · F8 efectos · F9 voces)",
                         2.5, (0.85, 0.95, 1.0))
+            return
+        if k == pygame.K_q and (self.estado == 'menu' or (p and p.fase != 'jugando')):
+            self.corriendo = False
             return
         if self.estado == 'menu':
             if k in (pygame.K_F4, pygame.K_F5, pygame.K_F6, pygame.K_F11, pygame.K_1, pygame.K_KP1, pygame.K_2, pygame.K_KP2):

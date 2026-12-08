@@ -547,7 +547,7 @@ class Interfaz:
                             ANCHO / 2, ALTO - 96, (1, 0.95, 0.7, 0.95))
         self.chico.centrado(f"Volumen   F7 música {pct(A.vol_musica)}   ·   F8 efectos {pct(A.vol_efectos)}   ·   "
                             f"F9 voces {pct(A.vol_voces)}", ANCHO / 2, ALTO - 72, (0.75, 0.95, 1, 0.95))
-        self.chico.centrado("El suavizado de bordes se aplica al reiniciar el juego.   Esc: salir",
+        self.chico.centrado("El suavizado de bordes se aplica al reiniciar el juego.   Q o Esc: salir",
                             ANCHO / 2, ALTO - 44, (0.7, 0.7, 0.7, 1))
         return sobre
 
@@ -565,7 +565,7 @@ class Interfaz:
             self.chico.dibujar(tecla, ANCHO / 2 - 230, y, (1, 0.85, 0.5, 1))
             self.chico.dibujar(texto, ANCHO / 2 - 90, y, (0.88, 0.9, 0.95, 0.9))
             y += 32
-        self.chico.centrado("Esc  seguir jugando          M  menú principal", ANCHO / 2, 565,
+        self.chico.centrado("Esc  seguir jugando        M  menú principal        Q  salir del juego", ANCHO / 2, 565,
                             (1, 1, 1, 0.55 + 0.35 * math.sin(t * 3)))
 
     # ------------------------------------------------------------------ finales
@@ -584,4 +584,4 @@ class Interfaz:
                 self.medio.centrado(texto, ANCHO / 2, y, (1, 1, 1, a))
                 y += 36
         if t > pasos[-1][0] + 4:
-            self.chico.centrado("R: jugar con el otro rol    ·    Enter: menú    ·    Esc: salir", ANCHO / 2, ALTO - 40, (1, 1, 1, 0.9))
+            self.chico.centrado("R: jugar con el otro rol    ·    Enter: menú    ·    Q: salir", ANCHO / 2, ALTO - 40, (1, 1, 1, 0.9))
