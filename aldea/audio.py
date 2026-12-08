@@ -43,8 +43,8 @@ MUSICA = [   # (archivo, cuándo suena, estilo para pedirla)
     ("final_detective_pierde", "Final: aparece la Bestia", "terror"),
 ]
 EFECTOS = [  # (archivo, cuándo suena, volumen relativo)
-    ("paso_tierra", "Pasos del jugador en la plaza y los caminos", 0.35),
-    ("paso_pasto", "Pasos del jugador sobre pasto (si falta, usa paso_tierra)", 0.3),
+    ("paso_tierra", "Pasos del jugador en la plaza y los caminos", 0.18),
+    ("paso_pasto", "Pasos del jugador sobre pasto (si falta, usa paso_tierra)", 0.08),
     ("salto", "El jugador salta", 0.5),
     ("aterrizaje", "El jugador cae al suelo", 0.5),
     ("recoger", "Recoger un insumo (tronco, hueso o barro)", 0.7),
