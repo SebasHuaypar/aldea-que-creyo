@@ -1,6 +1,6 @@
 # La Aldea Que Creyó
 
-*Tres personas hacen un tigre* (三人成虎): una mentira repetida por suficientes personas se vuelve verdad.
+*El precio de una mentira*: una mentira repetida por suficientes personas se vuelve verdad, y alguien siempre paga por ella.
 
 Videojuego 3D en **PyGame + PyOpenGL** (OpenGL clásico, sin shaders) para Computación Gráfica. Todo el arte 3D está modelado con scripts de **Blender** y las texturas son pixel art generadas por código. Corre en PCs modestas gracias a los ajustes de calidad.
 

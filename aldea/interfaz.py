@@ -428,13 +428,13 @@ class Interfaz:
     def menu(self, t):
         rect(0, 0, ANCHO, ALTO, (0, 0, 0, 0.45))
         self.grande.centrado("La Aldea Que Creyó", ANCHO / 2, 70, (1, 0.9, 0.6, 1))
-        self.medio.centrado("Tres personas hacen un tigre", ANCHO / 2, 140, (1, 1, 1, 0.9))
+        self.medio.centrado("El precio de una mentira", ANCHO / 2, 140, (1, 1, 1, 0.9))
         rect(ANCHO / 2 - 330, 196, 660, 330, (0, 0, 0, 0.62))
         lineas = [
             ("Un rumor repetido por tres personas se vuelve verdad.", (1, 1, 1, 1)),
             ("La Bestia no existe. Tú decides si hacerla creer... o desenmascararla.", (1, 1, 1, 1)),
             ("", None),
-            ("1  ·  COMERCIANTE: eres el único sin clientes y debes $260.", (1, 0.85, 0.4, 1)),
+            (f"1  ·  COMERCIANTE: eres el único sin clientes y debes ${reglas.DEUDA}.", (1, 0.85, 0.4, 1)),
             ("      Recoge recursos, fabrica pistas falsas y véndeles protección.", (0.9, 0.9, 0.9, 1)),
             ("2  ·  DETECTIVE: desmiente 3 pistas falsas antes de la noche final.", (0.55, 0.9, 1, 1)),
             ("      Si la noche llega primero, la Bestia 'aparecerá'.", (0.9, 0.9, 0.9, 1)),
@@ -482,7 +482,7 @@ class Interfaz:
                 (6, "No puedes pagar tu deuda. Una figura encapuchada cruza el portón."),
                 (12, "El acreedor se lleva tu tienda, tus cajas y hasta tu sombrero."),
                 (18, "Quedas solo y abandonado. Nadie volverá a creerte."),
-                (24, "Una mentira sin pruebas suficientes no basta para hacer un tigre."),
+                (24, "Una mentira sin pruebas suficientes no basta para convencer a una aldea."),
             ]
         elif gano:
             titulo, col = "¡CASO RESUELTO!", (0.5, 1.0, 0.65, 1)
@@ -490,7 +490,7 @@ class Interfaz:
                 (2, partida.razon),
                 (7, "La aldea descubre que las huellas, el cuerno y la valla eran falsos."),
                 (13, "La Bestia nunca apareció. El rumor se deshace antes de volverse verdad."),
-                (19, "Tres personas pueden hacer un tigre... pero la verdad puede deshacerlo."),
+                (19, "Una mentira puede crecer entre muchos... pero la verdad puede deshacerla."),
             ]
         else:
             titulo, col = "LLEGASTE TARDE", (1.0, 0.4, 0.35, 1)
@@ -498,7 +498,7 @@ class Interfaz:
                 (2, partida.razon),
                 (6, "La noche cayó y toda la aldea cree. Sobre la muralla aparece la Bestia."),
                 (12, "No existe, pero ya no importa: el rumor la hizo real."),
-                (18, "Tres personas hacen un tigre."),
+                (18, "Toda mentira tiene su precio."),
             ]
         k = min(1.0, t / 1.5)
         self.grande.centrado(titulo, ANCHO / 2, 40, (*col[:3], k))

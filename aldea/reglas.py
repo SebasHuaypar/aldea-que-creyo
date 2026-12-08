@@ -1,6 +1,6 @@
 """Reglas del juego (sin dibujo): creencia, pistas, aldeanos, comercio y condiciones de victoria.
 
-Regla de tres (三人成虎): 3 pistas distintas (huella, aullido, destrozo) o 3 aldeanos convencidos
+Regla de tres: 3 pistas distintas (huella, aullido, destrozo) o 3 aldeanos convencidos
 hacen que toda la aldea crea en la Bestia, aunque no exista.
 """
 import math
