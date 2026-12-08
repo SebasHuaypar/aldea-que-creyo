@@ -80,23 +80,27 @@ def lista():
         filas.append(("Música", f"musica/{n}", f"{cuando}. Estilo: {estilo}"))
     for n, cuando, _ in EFECTOS:
         filas.append(("Efectos", f"efectos/{n}", cuando))
-    for rol in ("comerciante", "detective"):
-        filas.append(("Narrador", f"voces/narrador/intro_{rol}", f"Introducción del {rol} (pantalla de inicio)"))
-    for n in range(1, 4):
-        filas.append(("Narrador", f"voces/narrador/noche_{n}", f"Llega la noche {n}: los aldeanos van a la plaza"))
+    for rol, texto in guion.NARRACION_INTRO.items():
+        filas.append(("Narrador", f"voces/narrador/intro_{rol}", f"«{texto}» (introducción del {rol})"))
+    for n, texto in guion.NOCHES.items():
+        filas.append(("Narrador", f"voces/narrador/noche_{n}", f"«{texto}»"))
     for clave, final in guion.FINALES.items():
-        for i, (_, texto) in enumerate(final["pasos"], 1):
+        for i, paso in enumerate(final["pasos"], 1):
+            texto = paso[1].strip("«»")
             if "{razon}" not in texto:
-                filas.append(("Narrador", f"voces/narrador/final_{clave}_{i}", f"«{texto}»"))
+                voz = f" (VOZ DEL {paso[2].upper()})" if len(paso) > 2 else ""
+                filas.append(("Narrador", f"voces/narrador/final_{clave}_{i}", f"«{texto}»{voz}"))
     for clave in guion.RAZONES_EN_PANTALLA:
         filas.append(("Narrador", f"voces/narrador/razon_{clave}", f"«{guion.RAZONES[clave]}» (1.ª línea de un final)"))
     for genero in ("hombre", "mujer"):
         for clave, (texto, cuando) in guion.ALDEANOS.items():
             filas.append(("Aldeanos", f"voces/aldeanos/{genero}_{clave}", f"«{texto}» ({cuando})"))
-    for puesto, (genero, quien) in guion.VENDEDORES.items():
-        filas.append(("Vendedores", f"voces/vendedores/{puesto}", f"Pregón del {quien} (voz de {genero})"))
-    for clave, cuando in guion.PERSONAJES.items():
-        filas.append(("Protagonistas", f"voces/personajes/{clave}", cuando))
+    for puesto, (genero, quien, pregones) in guion.VENDEDORES.items():
+        textos = " / ".join(f"«{t}»" for t in pregones)
+        filas.append(("Vendedores", f"voces/vendedores/{puesto}",
+                      f"Carpeta con un archivo por pregón. {quien.capitalize()} (voz de {genero}): {textos}"))
+    for clave, (texto, cuando) in guion.PERSONAJES.items():
+        filas.append(("Protagonistas", f"voces/personajes/{clave}", f"«{texto}» ({cuando})"))
     return filas
 
 
@@ -262,15 +266,17 @@ def callar_narrador(ms=400):
 
 
 def protagonista(clave, espera=6.0):
-    """Frase corta del comerciante o el detective (voces/personajes/<clave>); no se repite antes de `espera` s."""
+    """Frase corta del comerciante o el detective (voces/personajes/<clave>); no se repite antes de
+    `espera` s. Devuelve True si se dijo (para mostrar el subtítulo)."""
     if _espera.get(clave, 0.0) > 0:
-        return
+        return False
     _espera[clave] = espera
     _registro(f"protagonista {clave}")
     if _activo:
         snd = _sonido("voces/personajes/" + clave)
         if snd is not None:
             _reproducir(snd, A.vol_voces)
+    return True
 
 
 def musica(nombre):

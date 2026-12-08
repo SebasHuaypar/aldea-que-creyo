@@ -10,7 +10,7 @@ Si un archivo falta, ese sonido no suena y el juego sigue. `python -m aldea.audi
 Voces de aldeanos: opcionalmente `voces/aldeanos/<hombre|mujer>_<personalidad>_<clave>` reemplaza a la
 voz general para una personalidad (miedoso, bromista, valiente, chismoso, normal).
 
-**Listos: 0/100**
+**Listos: 0/102**
 
 ## Música
 
@@ -53,31 +53,33 @@ voz general para una personalidad (miedoso, bromista, valiente, chismoso, normal
 
 ## Narrador
 
-- [ ] `voces/narrador/intro_comerciante`: Introducción del comerciante (pantalla de inicio)
-- [ ] `voces/narrador/intro_detective`: Introducción del detective (pantalla de inicio)
-- [ ] `voces/narrador/noche_1`: Llega la noche 1: los aldeanos van a la plaza
-- [ ] `voces/narrador/noche_2`: Llega la noche 2: los aldeanos van a la plaza
-- [ ] `voces/narrador/noche_3`: Llega la noche 3: los aldeanos van a la plaza
+- [ ] `voces/narrador/intro_comerciante`: «En la aldea, todos los comerciantes venden... todos menos tú. Le debes doscientas ochenta monedas a un acreedor encapuchado. Tienes tres noches para pagarle. Solo te queda una salida: inventar una Bestia... y venderles protección.» (introducción del comerciante)
+- [ ] `voces/narrador/intro_detective`: «Dicen que una Bestia acecha la aldea. Tú no crees en monstruos. Alguien deja huellas, cuernos y vallas rotas para que todos compren protección. Desmiente tres pistas falsas antes de la noche final... y la Bestia nunca aparecerá.» (introducción del detective)
+- [ ] `voces/narrador/noche_1`: «Cae la primera noche. En la plaza, los rumores corren más rápido que el viento.»
+- [ ] `voces/narrador/noche_2`: «Segunda noche. Ya nadie camina solo, y cada sombra parece tener dientes.»
+- [ ] `voces/narrador/noche_3`: «La última noche. Antes del amanecer, la aldea decidirá en qué cree.»
 - [ ] `voces/narrador/final_comerciante_gana_1`: «Sobre la muralla, una silueta enorme observa la aldea...»
-- [ ] `voces/narrador/final_comerciante_gana_2`: «Es la Bestia. Incluso tú empiezas a creer que es real.»
-- [ ] `voces/narrador/final_comerciante_gana_3`: «Los aldeanos se arman de valor e investigan con antorchas...»
-- [ ] `voces/narrador/final_comerciante_gana_4`: «Era una ilusión: ramas, sombras y las antorchas que tú mismo colocaste.»
-- [ ] `voces/narrador/final_comerciante_gana_5`: «Hallan tus huellas de madera, el cuerno y la valla serrada.»
-- [ ] `voces/narrador/final_comerciante_gana_6`: «Todos exigen que les devuelvas el dinero. El negocio se desploma.»
-- [ ] `voces/narrador/final_comerciante_gana_7`: «El comerciante logró que toda una aldea creyera en algo inexistente,»
-- [ ] `voces/narrador/final_comerciante_gana_8`: «hasta terminar creyéndolo él mismo. La Bestia nunca existió.»
-- [ ] `voces/narrador/final_comerciante_pierde_2`: «No puedes pagar tu deuda. Una figura encapuchada cruza el portón.»
-- [ ] `voces/narrador/final_comerciante_pierde_3`: «El acreedor se lleva tu tienda, tus cajas y hasta tu sombrero.»
-- [ ] `voces/narrador/final_comerciante_pierde_4`: «Quedas solo y abandonado. Nadie volverá a creerte.»
-- [ ] `voces/narrador/final_comerciante_pierde_5`: «Una mentira sin pruebas suficientes no basta para convencer a una aldea.»
+- [ ] `voces/narrador/final_comerciante_gana_2`: «Es la Bestia. Por un instante, hasta tú crees que es real.»
+- [ ] `voces/narrador/final_comerciante_gana_3`: «Los aldeanos toman antorchas y suben a enfrentarla...»
+- [ ] `voces/narrador/final_comerciante_gana_4`: «Solo encuentran ramas, sombras y las antorchas que tú mismo pusiste.»
+- [ ] `voces/narrador/final_comerciante_gana_5`: «Y junto a ellas, tus huellas de madera, el cuerno y la valla serrada.»
+- [ ] `voces/narrador/final_comerciante_gana_6`: «Todos exigen su dinero de vuelta. Tu negocio se derrumba.»
+- [ ] `voces/narrador/final_comerciante_gana_7`: «Hiciste que una aldea entera creyera en algo que no existía,»
+- [ ] `voces/narrador/final_comerciante_gana_8`: «y al final, también tú lo creíste. La Bestia nunca existió.»
+- [ ] `voces/narrador/final_comerciante_pierde_2`: «No puedes pagar. Una figura encapuchada cruza el portón.»
+- [ ] `voces/narrador/final_comerciante_pierde_3`: «Las deudas siempre se cobran, comerciante.» (VOZ DEL ACREEDOR)
+- [ ] `voces/narrador/final_comerciante_pierde_4`: «El acreedor se lleva tu tienda, tus cajas y hasta tu sombrero.»
+- [ ] `voces/narrador/final_comerciante_pierde_5`: «Te quedas solo. Nadie volverá a creerte.»
+- [ ] `voces/narrador/final_comerciante_pierde_6`: «Una mentira sin pruebas no basta para engañar a una aldea.»
 - [ ] `voces/narrador/final_detective_gana_2`: «La aldea descubre que las huellas, el cuerno y la valla eran falsos.»
-- [ ] `voces/narrador/final_detective_gana_3`: «La Bestia nunca apareció. El rumor se deshace antes de volverse verdad.»
-- [ ] `voces/narrador/final_detective_gana_4`: «Una mentira puede crecer entre muchos... pero la verdad puede deshacerla.»
-- [ ] `voces/narrador/final_detective_pierde_2`: «La noche cayó y toda la aldea cree. Sobre la muralla aparece la Bestia.»
-- [ ] `voces/narrador/final_detective_pierde_3`: «No existe, pero ya no importa: el rumor la hizo real.»
+- [ ] `voces/narrador/final_detective_gana_3`: «Nunca hubo ninguna Bestia. Solo alguien que necesitaba dinero.» (VOZ DEL DETECTIVE)
+- [ ] `voces/narrador/final_detective_gana_4`: «La Bestia nunca llega. El rumor muere antes de volverse verdad.»
+- [ ] `voces/narrador/final_detective_gana_5`: «Una mentira puede crecer entre muchos... pero basta una verdad para deshacerla.»
+- [ ] `voces/narrador/final_detective_pierde_2`: «Cae la noche y toda la aldea cree. Sobre la muralla aparece la Bestia.»
+- [ ] `voces/narrador/final_detective_pierde_3`: «No existe... pero ya no importa: el rumor la hizo real.»
 - [ ] `voces/narrador/final_detective_pierde_4`: «Toda mentira tiene su precio.»
 - [ ] `voces/narrador/razon_tiempo`: «Llegó la noche final sin cumplir el objetivo.» (1.ª línea de un final)
-- [ ] `voces/narrador/razon_desmentidas`: «El detective desmintió tres pistas. Nadie te compra ya.» (1.ª línea de un final)
+- [ ] `voces/narrador/razon_desmentidas`: «El detective desmintió tres de tus pistas. Ya nadie te compra.» (1.ª línea de un final)
 - [ ] `voces/narrador/razon_caso_resuelto`: «Desenmascaraste las tres pistas falsas antes de la noche final.» (1.ª línea de un final)
 
 ## Aldeanos
@@ -115,17 +117,17 @@ voz general para una personalidad (miedoso, bromista, valiente, chismoso, normal
 
 ## Vendedores
 
-- [ ] `voces/vendedores/puesto_fruta`: Pregón del frutero (voz de hombre)
-- [ ] `voces/vendedores/puesto_pan`: Pregón del panadero (voz de hombre)
-- [ ] `voces/vendedores/puesto_telas`: Pregón del vendedora de telas (voz de mujer)
-- [ ] `voces/vendedores/puesto_herramientas`: Pregón del herrero (voz de hombre)
-- [ ] `voces/vendedores/puesto_pescado`: Pregón del pescadero (voz de hombre)
-- [ ] `voces/vendedores/puesto_ceramica`: Pregón del alfarera (voz de mujer)
+- [ ] `voces/vendedores/puesto_fruta`: Carpeta con un archivo por pregón. Frutero (voz de hombre): «¡Manzanas del valle, dulces y frescas!» / «¡Fruta fresca, recién bajada del huerto!»
+- [ ] `voces/vendedores/puesto_pan`: Carpeta con un archivo por pregón. Panadero (voz de hombre): «¡Pan caliente, recién salido del horno!» / «¡Hogazas y bollos, pan del día!»
+- [ ] `voces/vendedores/puesto_telas`: Carpeta con un archivo por pregón. Vendedora de telas (voz de mujer): «¡Telas finas, lana y lino para el invierno!» / «¡Paños de colores, mire sin compromiso!»
+- [ ] `voces/vendedores/puesto_herramientas`: Carpeta con un archivo por pregón. Herrero (voz de hombre): «¡Hachas, clavos y martillos! ¡Hierro del bueno!» / «¡Herramientas que duran toda la vida!»
+- [ ] `voces/vendedores/puesto_pescado`: Carpeta con un archivo por pregón. Pescadero (voz de hombre): «¡Pescado del lago, fresco de esta mañana!» / «¡Truchas, truchas frescas!»
+- [ ] `voces/vendedores/puesto_ceramica`: Carpeta con un archivo por pregón. Alfarera (voz de mujer): «¡Jarras y vasijas, barro bien cocido!» / «¡Cerámica hecha a mano, llévese una!»
 
 ## Protagonistas
 
-- [ ] `voces/personajes/comerciante_coloca`: el comerciante coloca una pista falsa
-- [ ] `voces/personajes/comerciante_vende`: el comerciante vende un amuleto
-- [ ] `voces/personajes/comerciante_alerta`: el detective rival empieza a analizar una pista del comerciante
-- [ ] `voces/personajes/detective_encuentra`: el detective encuentra una pista sospechosa
-- [ ] `voces/personajes/detective_desmiente`: el detective desmiente una pista
+- [ ] `voces/personajes/comerciante_coloca`: «Que la encuentren... y que lo cuenten.» (el comerciante coloca una pista falsa)
+- [ ] `voces/personajes/comerciante_vende`: «Un amuleto, por tu seguridad. La Bestia anda cerca.» (el comerciante vende un amuleto)
+- [ ] `voces/personajes/comerciante_alerta`: «¡El detective está husmeando mi pista!» (el detective rival empieza a analizar una pista del comerciante)
+- [ ] `voces/personajes/detective_encuentra`: «Interesante... esto lo hizo una mano, no una garra.» (el detective encuentra una pista sospechosa)
+- [ ] `voces/personajes/detective_desmiente`: «Falso. Como lo sospechaba.» (el detective desmiente una pista)

@@ -398,7 +398,7 @@ class Juego:
         """Narración y efectos del final, al ritmo de los textos que aparecen en pantalla."""
         pasos = guion.FINALES[clave]['pasos']
         while self._final_i < len(pasos) and p.tiempo_final >= pasos[self._final_i][0]:
-            cuando, texto = pasos[self._final_i]
+            cuando, texto = pasos[self._final_i][:2]
             self._final_i += 1
             if p.tiempo_final - cuando < 1.0:       # con --final se empieza a mitad: no amontonar voces
                 audio.narrar(f"razon_{p.razon_clave}" if "{razon}" in texto else f"final_{clave}_{self._final_i}",

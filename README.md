@@ -18,7 +18,7 @@ Banderas útiles para pruebas: `--calidad baja|media|alta`, `--rol 1|2`, `--cama
 
 ## La historia y cómo se juega
 
-Un comerciante endeudado inventa una criatura, **la Bestia**, que no existe. Fabrica pistas falsas; si 3 aldeanos se convencen (o ven 3 tipos de pista), la aldea entera cree, y él les vende amuletos. Una detective intenta desmentir las pistas antes de la noche final.
+Un comerciante endeudado inventa una criatura, **la Bestia**, que no existe. Fabrica pistas falsas; si 3 aldeanos se convencen (o ven 3 tipos de pista), la aldea entera cree, y él les vende amuletos. Un detective intenta desmentir las pistas antes de la noche final.
 
 Cada ronda (3 en total, ~100 s) tiene tres fases, y la caja de objetivo (arriba al centro) te dice qué hacer con una flecha y la distancia:
 

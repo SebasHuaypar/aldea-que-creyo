@@ -441,7 +441,7 @@ class Interfaz:
         t = partida.tiempo_final
         final = guion.FINALES[guion.clave_final(partida)]
         titulo, col = final["titulo"], final["color"]
-        pasos = [(cuando, texto.format(razon=partida.razon)) for cuando, texto in final["pasos"]]
+        pasos = [(paso[0], paso[1].format(razon=partida.razon)) for paso in final["pasos"]]
         k = min(1.0, t / 1.5)
         self.grande.centrado(titulo, ANCHO / 2, 40, (*col[:3], k))
         rect(ANCHO / 2 - 450, 120, 900, 250, (0, 0, 0, 0.0))

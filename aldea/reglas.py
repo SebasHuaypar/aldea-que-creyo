@@ -176,6 +176,11 @@ class Partida:
         self.avisos.append([texto, seg, color])
         self.avisos = self.avisos[-5:]
 
+    def _protagonista(self, clave, espera=6.0):
+        """Frase del comerciante o del detective: su voz y el texto como aviso (subtítulo)."""
+        if audio.protagonista(clave, espera):
+            self.aviso(f"«{guion.PERSONAJES[clave][0]}»", 3.0, (1.0, 1.0, 0.85))
+
     def _asignar_trabajos(self):
         """Cada aldeano tiene un trabajo fuera de la aldea (reparto al azar, todos los sitios con alguien)."""
         sitios = list(self.mundo.sitios.keys())
@@ -339,7 +344,7 @@ class Partida:
             a.enfriamiento = 16.0
             a.decir("dame_amuleto", 2.5)
             audio.efecto("venta")
-            audio.protagonista("comerciante_vende")
+            self._protagonista("comerciante_vende")
             self.aviso(f"Vendiste protección a {a.nombre}: +${p}", 3.0, (1.0, 0.85, 0.3))
             if self.dinero >= DEUDA:
                 self.terminar("gano", "deuda_pagada")
@@ -362,7 +367,7 @@ class Partida:
         self.pistas.append(Pista(tipo, j.x + fx * 1.4, j.z + fz * 1.4))
         self.fabricadas += 1
         audio.efecto(f"fabricar_{tipo}")
-        audio.protagonista("comerciante_coloca")
+        self._protagonista("comerciante_coloca")
         self.aviso(f"Colocaste una pista falsa: {tipo}", 2.5, (0.9, 0.8, 1.0))
 
     def comprar_botas(self):
@@ -453,6 +458,7 @@ class Partida:
                 self.aviso("Cae la tarde: los aldeanos vuelven del trabajo por los caminos.", 5.0, (1.0, 0.85, 0.5))
             elif fase == "plaza":
                 audio.narrar(f"noche_{self.ronda}")
+                self.aviso(guion.NOCHES[self.ronda], 6.0, (0.85, 0.85, 1.0))
                 self.aviso("Los aldeanos se reúnen en la plaza. ¡Es hora de vender (o de interrogar)!", 5.0, (0.8, 0.9, 1.0))
         for a in self.aldeanos:
             if fase != "manana" and a.modo == "trabajo":
@@ -529,7 +535,7 @@ class Partida:
             d.mover(0, 0, dt, self.mundo)
             if self.ia_alerta is not p:
                 self.ia_alerta = p
-                audio.protagonista("comerciante_alerta", espera=0.0)
+                self._protagonista("comerciante_alerta", espera=0.0)
             self.ia_analisis += dt
             p.progreso = min(1.0, self.ia_analisis / 7.0)
             if self.ia_analisis >= 7.0:
@@ -570,7 +576,7 @@ class Partida:
         for q in self.activas():
             if not q.revelada and (q.x - self.jugador.x) ** 2 + (q.z - self.jugador.z) ** 2 < 36:
                 q.revelada = True
-                audio.protagonista("detective_encuentra")
+                self._protagonista("detective_encuentra")
                 self.aviso(f"¡Encontraste una pista sospechosa: {q.tipo}!", 3.5, (0.6, 1, 0.8))
         """Detective (jugador): mantén E junto a una pista para analizarla y desmentirla."""
         p = self.pista_cercana()
@@ -596,7 +602,7 @@ class Partida:
         self.desmentidas += 1
         if self.rol == "detective":
             audio.efecto("desmentida")
-            audio.protagonista("detective_desmiente", espera=0.0)
+            self._protagonista("detective_desmiente", espera=0.0)
         else:
             audio.efecto("pista_perdida")
         for a in self.aldeanos:
