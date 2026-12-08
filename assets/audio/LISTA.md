@@ -10,7 +10,7 @@ Si un archivo falta, ese sonido no suena y el juego sigue. `python -m aldea.audi
 Voces de aldeanos: opcionalmente `voces/aldeanos/<hombre|mujer>_<personalidad>_<clave>` reemplaza a la
 voz general para una personalidad (miedoso, bromista, valiente, chismoso, normal).
 
-**Listos: 76/102**
+**Listos: 81/102**
 
 ## Música
 
@@ -109,11 +109,11 @@ voz general para una personalidad (miedoso, bromista, valiente, chismoso, normal
 - [x] `voces/aldeanos/mujer_sabes_lo_que_vi`: «¿Sabes lo que vi?» (cuenta el rumor a otro aldeano)
 - [x] `voces/aldeanos/mujer_de_verdad`: «¿De verdad?» (escucha el rumor)
 - [x] `voces/aldeanos/mujer_nada_raro`: «No he visto nada raro.» (interrogado por el detective, sin pistas)
-- [ ] `voces/aldeanos/mujer_vi_algo`: «¡Vi algo, te lo marco!» (interrogado por el detective, con pistas)
-- [ ] `voces/aldeanos/mujer_no_se`: «No sé... no he visto nada raro.» (el comerciante le ofrece amuleto y aún no cree)
-- [ ] `voces/aldeanos/mujer_ya_protegido`: «Ya estoy protegido.» (ya compró o no quiere comprar)
-- [ ] `voces/aldeanos/mujer_dame_un_momento`: «Dame un momento...» (acaba de comprar)
-- [ ] `voces/aldeanos/mujer_dame_amuleto`: «¡Dame un amuleto!» (compra un amuleto)
+- [x] `voces/aldeanos/mujer_vi_algo`: «¡Vi algo, te lo marco!» (interrogado por el detective, con pistas)
+- [x] `voces/aldeanos/mujer_no_se`: «No sé... no he visto nada raro.» (el comerciante le ofrece amuleto y aún no cree)
+- [x] `voces/aldeanos/mujer_ya_protegido`: «Ya estoy protegido.» (ya compró o no quiere comprar)
+- [x] `voces/aldeanos/mujer_dame_un_momento`: «Dame un momento...» (acaba de comprar)
+- [x] `voces/aldeanos/mujer_dame_amuleto`: «¡Dame un amuleto!» (compra un amuleto)
 
 ## Vendedores
 
