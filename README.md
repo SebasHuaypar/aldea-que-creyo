@@ -14,7 +14,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Banderas útiles para pruebas: `--calidad baja|media|alta`, `--rol 1|2`, `--camara 1|2|3`, `--bot 1|2` (juega solo y muestra el resultado), `--captura archivo.png --cuadros N`, `--final 1..4` (ver un final directamente).
+Banderas útiles para pruebas: `--calidad baja|media|alta`, `--rol 1|2`, `--camara 1|2|3`, `--bot 1|2` (juega solo y muestra el resultado), `--captura archivo.png --cuadros N`, `--final 1..4` (ver un final directamente), `--sin-audio`, `--log-audio` (escribe en la terminal cada sonido que el juego pide).
 
 ## La historia y cómo se juega
 
@@ -44,6 +44,8 @@ Finales: comerciante gana → la Bestia aparece sobre la muralla, se revela la v
 | `main.py` | Punto de entrada |
 | `aldea/juego.py` | Bucle principal, entrada, escenas finales, bot de pruebas |
 | `aldea/reglas.py` | Reglas del juego sin gráficos: pistas, creencia, aldeanos, IA rival, objetivos, rondas |
+| `aldea/guion.py` | Todos los textos narrados: intros, finales, motivos, frases de los aldeanos (cada uno con la clave de su voz) |
+| `aldea/audio.py` | Música por fase con fundido, efectos con posición, ambiente día/noche y voces (`pygame.mixer`). `python -m aldea.audio` lista qué sonidos faltan |
 | `aldea/mundo.py`, `relieve.py` | Mapa (carga el `.obj` de Blender), colisiones, terreno, pasto, sombras |
 | `aldea/personaje.py` | Personajes por partes con animación de caminar, saltos y brazos en primera persona |
 | `aldea/camaras.py` | Las 3 cámaras |
@@ -65,11 +67,11 @@ Finales: comerciante gana → la Bestia aparece sobre la muralla, se revela la v
 **Limitaciones conocidas**
 - El bot comerciante es simple y a veces se atasca; no representa a un jugador humano.
 - No se ha probado en PCs distintas a la del desarrollo.
-- No hay sonido, música ni voces todavía.
+- El motor de audio ya está; faltan los archivos de sonido (ver abajo).
 
 ## Lo que falta: sonido, música, voces y guion (para mi amigo)
 
-El juego es **totalmente silencioso**. Sugerencia: crear la carpeta `assets/audio/` y un módulo `aldea/audio.py` con `pygame.mixer` (ya viene con PyGame; llamar `pygame.mixer.init()` al arrancar en `juego.py`). Formatos: `.ogg` para música, `.wav` u `.ogg` para efectos. Herramientas previstas: **Suno** (música) y **ElevenLabs** (voces).
+**Motor de audio: hecho.** `aldea/audio.py` ya está enganchado en todo el juego (lo descrito abajo en 1 y 2, más voces, narrador sincronizado con los textos de los finales y pregones del mercado). Solo faltan los archivos: van en `assets/audio/` con los nombres de [assets/audio/LISTA.md](assets/audio/LISTA.md). Sirven los `.mp3` tal como se descargan de **Suno** (música) y **ElevenLabs** (voces); un `.ogg` debe ser Vorbis. Si falta un archivo ese sonido no suena y el juego sigue igual. `python -m aldea.audio` muestra qué falta y qué archivos no se pueden leer. Los volúmenes (`vol_musica`, `vol_efectos`, `vol_voces`) se guardan en `ajustes.json`.
 
 ### 1. Música (Suno), en bucle
 - Menú / introducción: tema misterioso y tranquilo.

@@ -12,7 +12,7 @@ from OpenGL.GL import (
 )
 from OpenGL.GLU import gluProject
 from .config import ANCHO, ALTO
-from . import reglas
+from . import guion, reglas
 from .camaras import NOMBRES
 from .ajustes import A
 
@@ -315,29 +315,7 @@ class Interfaz:
         rect(0, 0, ANCHO, ALTO, (0, 0, 0, 0.62))
         mer = partida.rol == "comerciante"
         self.grande.centrado("COMERCIANTE" if mer else "DETECTIVE", ANCHO / 2, 50, (1, 0.85, 0.45, 1) if mer else (0.55, 0.9, 1, 1))
-        if mer:
-            lineas = [
-                ("Todos los comerciantes de la aldea venden... menos tú.", (1, 1, 1, 1)),
-                (f"Le debes ${reglas.DEUDA} a un acreedor encapuchado y tienes 3 noches para pagarle.", (1, 1, 1, 1)),
-                ("Solo hay una salida: que la aldea crea que una Bestia la acecha, y venderles protección.", (1, 0.85, 0.5, 1)),
-                ("", None),
-                ("MAÑANA   Los aldeanos trabajan fuera. Recoge insumos (E) y fabrica pistas falsas:", (1, 0.9, 0.5, 1)),
-                ("            Z huella · X aullido · V destrozo. Déjalas en los caminos de entrada.", (0.9, 0.9, 0.9, 1)),
-                ("TARDE    Vuelven del trabajo por esos caminos y encuentran tus trampas.", (1, 0.65, 0.35, 1)),
-                ("NOCHE    Se reúnen en la plaza, se cuentan el rumor y te compran amuletos (E).", (0.65, 0.75, 1, 1)),
-                ("", None),
-                ("Cuidado: el detective desmentirá tus pistas. Si lo ves analizando una, corre a reforzarla (E).", (1, 0.6, 0.6, 1)),
-            ]
-        else:
-            lineas = [
-                ("Una Bestia acecha la aldea... o eso dicen. Tú sospechas que es un montaje.", (1, 1, 1, 1)),
-                ("Alguien deja huellas, cuernos y vallas rotas para que todos crean y compren protección.", (1, 1, 1, 1)),
-                ("Desmiente 3 pistas falsas antes de la noche final y la Bestia nunca aparecerá.", (0.6, 1, 0.8, 1)),
-                ("", None),
-                ("MAÑANA   Recorre los caminos de entrada y busca pistas sospechosas.", (1, 0.9, 0.5, 1)),
-                ("TARDE    Los aldeanos vuelven del trabajo: interrógalos (E) y te dirán qué vieron.", (1, 0.65, 0.35, 1)),
-                ("NOCHE    Ve a cada pista marcada y mantén E para analizarla y desmentirla.", (0.65, 0.75, 1, 1)),
-            ]
+        lineas = [(texto.format(deuda=reglas.DEUDA), col) for texto, col in guion.INTRO[partida.rol]]
         y = 150
         for texto, col in lineas:
             if col:
@@ -461,45 +439,9 @@ class Interfaz:
     # ------------------------------------------------------------------ finales
     def final(self, partida):
         t = partida.tiempo_final
-        gano = partida.fase == "gano"
-        mercader = partida.rol == "comerciante"
-        if mercader and gano:
-            titulo, col = "¡DEUDA PAGADA!", (1.0, 0.85, 0.3, 1)
-            pasos = [
-                (2, "Sobre la muralla, una silueta enorme observa la aldea..."),
-                (7, "Es la Bestia. Incluso tú empiezas a creer que es real."),
-                (13, "Los aldeanos se arman de valor e investigan con antorchas..."),
-                (19, "Era una ilusión: ramas, sombras y las antorchas que tú mismo colocaste."),
-                (25, "Hallan tus huellas de madera, el cuerno y la valla serrada."),
-                (31, "Todos exigen que les devuelvas el dinero. El negocio se desploma."),
-                (38, "El comerciante logró que toda una aldea creyera en algo inexistente,"),
-                (42, "hasta terminar creyéndolo él mismo. La Bestia nunca existió."),
-            ]
-        elif mercader:
-            titulo, col = "TE QUEDASTE SIN NADA", (1.0, 0.4, 0.35, 1)
-            pasos = [
-                (2, partida.razon),
-                (6, "No puedes pagar tu deuda. Una figura encapuchada cruza el portón."),
-                (12, "El acreedor se lleva tu tienda, tus cajas y hasta tu sombrero."),
-                (18, "Quedas solo y abandonado. Nadie volverá a creerte."),
-                (24, "Una mentira sin pruebas suficientes no basta para convencer a una aldea."),
-            ]
-        elif gano:
-            titulo, col = "¡CASO RESUELTO!", (0.5, 1.0, 0.65, 1)
-            pasos = [
-                (2, partida.razon),
-                (7, "La aldea descubre que las huellas, el cuerno y la valla eran falsos."),
-                (13, "La Bestia nunca apareció. El rumor se deshace antes de volverse verdad."),
-                (19, "Una mentira puede crecer entre muchos... pero la verdad puede deshacerla."),
-            ]
-        else:
-            titulo, col = "LLEGASTE TARDE", (1.0, 0.4, 0.35, 1)
-            pasos = [
-                (2, partida.razon),
-                (6, "La noche cayó y toda la aldea cree. Sobre la muralla aparece la Bestia."),
-                (12, "No existe, pero ya no importa: el rumor la hizo real."),
-                (18, "Toda mentira tiene su precio."),
-            ]
+        final = guion.FINALES[guion.clave_final(partida)]
+        titulo, col = final["titulo"], final["color"]
+        pasos = [(cuando, texto.format(razon=partida.razon)) for cuando, texto in final["pasos"]]
         k = min(1.0, t / 1.5)
         self.grande.centrado(titulo, ANCHO / 2, 40, (*col[:3], k))
         rect(ANCHO / 2 - 450, 120, 900, 250, (0, 0, 0, 0.0))

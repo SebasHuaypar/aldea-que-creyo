@@ -22,6 +22,9 @@ class Ajustes:
         self.calidad = "media"
         self.resolucion = 1               # índice en RESOLUCIONES
         self.pantalla_completa = False
+        self.vol_musica = 0.7             # volúmenes de 0 a 1
+        self.vol_efectos = 0.9
+        self.vol_voces = 1.0
         self.cargar()
 
     @property
@@ -40,6 +43,8 @@ class Ajustes:
                 self.calidad = d["calidad"]
             self.resolucion = max(0, min(len(RESOLUCIONES) - 1, int(d.get("resolucion", 1))))
             self.pantalla_completa = bool(d.get("pantalla_completa", False))
+            for k in ("vol_musica", "vol_efectos", "vol_voces"):
+                setattr(self, k, max(0.0, min(1.0, float(d.get(k, getattr(self, k))))))
         except (OSError, ValueError):
             pass
 
@@ -47,7 +52,8 @@ class Ajustes:
         try:
             with open(RUTA, "w", encoding="utf8") as f:
                 json.dump({"calidad": self.calidad, "resolucion": self.resolucion,
-                           "pantalla_completa": self.pantalla_completa}, f, indent=1)
+                           "pantalla_completa": self.pantalla_completa, "vol_musica": self.vol_musica,
+                           "vol_efectos": self.vol_efectos, "vol_voces": self.vol_voces}, f, indent=1)
         except OSError:
             pass
 

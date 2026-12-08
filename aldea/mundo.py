@@ -163,6 +163,10 @@ class Mundo:
         glDisable(GL_ALPHA_TEST)
         glColor3f(1, 1, 1)
 
+    def suelo(self, x, z):
+        """'tierra' en la plaza y los caminos, 'pasto' en el resto (para el sonido de los pasos)."""
+        return "tierra" if x * x + z * z < 11.5 ** 2 or self._cerca_camino(x, z, 1.8) else "pasto"
+
     def _cerca_camino(self, x, z, radio):
         r2 = radio * radio
         return any((px - x) ** 2 + (pz - z) ** 2 < r2 for (px, pz) in self.puntos_camino[::2])

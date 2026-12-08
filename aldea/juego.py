@@ -14,7 +14,7 @@ from OpenGL.GL import (
 )
 from OpenGL.GLU import gluPerspective
 
-from . import malla, modelo, reglas
+from . import audio, guion, malla, modelo, reglas
 from .ajustes import A, CALIDADES, RESOLUCIONES
 from .camaras import Camaras, PRIMERA, SEGUNDA, TERCERA
 from .config import ANCHO, ALTO, FPS, VELOCIDAD_HORA
@@ -63,7 +63,8 @@ def aspecto_aleatorio(rng, personalidad):
     acc = list(rng.choice(ACC_MUJER if mujer else ACC_HOMBRE))
     esc = {"bromista": 0.75, "valiente": 1.12}.get(personalidad, rng.uniform(0.93, 1.06))
     return dict(ropa=rng.choice(ROPAS), pantalon=(rng.uniform(0.2, 0.45), rng.uniform(0.2, 0.4), rng.uniform(0.3, 0.6)),
-                piel=rng.choice(PIELES), pelo=rng.choice(PELOS), tela=rng.choice(ROPAS), accesorios=acc, escala=esc)
+                piel=rng.choice(PIELES), pelo=rng.choice(PELOS), tela=rng.choice(ROPAS), accesorios=acc, escala=esc,
+                genero="mujer" if mujer else "hombre")
 
 
 class Juego:
@@ -72,7 +73,9 @@ class Juego:
         self.args = args
         if args.get('calidad') in CALIDADES:
             A.calidad = args['calidad']
+        pygame.mixer.pre_init(44100, -16, 2, 512)
         pygame.init()
+        audio.iniciar(activo=not args.get('bot') and not args.get('sin_audio'), log=bool(args.get('log_audio')))
         self.captura = args.get('captura')
         self._abrir_ventana()
         pygame.display.set_caption("La Aldea Que Creyó")
@@ -95,6 +98,10 @@ class Juego:
         self.vendedores = []
         self.fps = 60.0
         self.bestia_t = 0.0
+        self._paso = 0              # para sonar un paso cada vez que el pie toca el suelo
+        self._en_aire = False
+        self._final_i = 0           # líneas del final ya narradas
+        self._final_ef = 0          # efectos del final ya sonados
         self._preparar_vendedores()
         rol = args.get('rol')
         if rol or self.captura and args.get('camara'):
@@ -106,7 +113,8 @@ class Juego:
                 self.partida.jugador.x, self.partida.jugador.z = args['x'], args['z']
         if args.get('final'):
             self.nueva_partida('comerciante' if args['final'] < 3 else 'detective')
-            self.partida.terminar('gano' if int(args['final']) in (1, 3) else 'perdio', 'Prueba de final.')
+            self.partida.terminar('gano' if int(args['final']) in (1, 3) else 'perdio',
+                                  {1: 'deuda_pagada', 2: 'tiempo', 3: 'caso_resuelto', 4: 'tiempo'}[int(args['final'])])
             self.partida.tiempo_final = args.get('tfinal', 12.0)
             self.estado = 'jugando'
 
@@ -120,6 +128,7 @@ class Juego:
             v = Personaje(m['x'], m['z'], ropa=ropa, pantalon=pant, piel=piel, pelo=pelo, tela=tela,
                           accesorios=acc, escala=esc)
             v.yaw = m['yaw']
+            v.puesto = m['puesto']
             self.vendedores.append(v)
 
     def nueva_partida(self, rol):
@@ -135,8 +144,12 @@ class Juego:
         aldeanos = []
         nombres = rng.sample(NOMBRES, len(PERSONALIDADES_ORDEN))
         for i, pers in enumerate(PERSONALIDADES_ORDEN):
-            aldeanos.append(Aldeano(0.0, 0.0, rng=random.Random(rng.random()), nombre=nombres[i], personalidad=pers,
-                                    **aspecto_aleatorio(rng, pers)))
+            propio = random.Random(rng.random())        # primero, como antes: mismo orden de sorteos
+            aspecto = aspecto_aleatorio(rng, pers)
+            genero = aspecto.pop("genero")
+            a = Aldeano(0.0, 0.0, rng=propio, nombre=nombres[i], personalidad=pers, **aspecto)
+            a.genero = genero               # para elegir su voz
+            aldeanos.append(a)
         self.partida = Partida(rol, self.mundo, jugador, ia, aldeanos, rng)
         if self.captura or self.args.get('bot'):
             self.partida.intro = False
@@ -146,6 +159,9 @@ class Juego:
         self.camaras.orbital.objetivo[:] = [jugador.x, jugador.y + 1.2, jugador.z]
         self.estado = 'jugando'
         self.bestia_t = 0.0
+        self._final_i = self._final_ef = 0
+        if self.partida.intro:
+            audio.narrar(f"intro_{rol}")
         self._capturar_raton()
 
     def _capturar_raton(self):
@@ -195,6 +211,7 @@ class Juego:
             self.fps = self.fps * 0.95 + (1.0 / max(dt, 1e-3)) * 0.05
             self._eventos()
             self._actualizar(dt)
+            self._sonidos(dt)
             self._dibujar()
             pygame.display.flip()
             cuadros += 1
@@ -230,11 +247,15 @@ class Juego:
                 self.corriendo = False
             else:
                 self.estado = 'menu'
+                audio.callar_narrador()
+                audio.efecto('clic')
                 self._capturar_raton()
             return
         if k == pygame.K_F12:
             self._guardar_captura("captura.png")
         if self.estado == 'menu':
+            if k in (pygame.K_F5, pygame.K_F6, pygame.K_F11, pygame.K_1, pygame.K_KP1, pygame.K_2, pygame.K_KP2):
+                audio.efecto('clic')
             if k == pygame.K_F5:
                 A.siguiente_calidad()
                 self.mundo.aplicar_calidad()
@@ -256,12 +277,19 @@ class Juego:
         elif p.intro:
             if k in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_e):
                 p.intro = False
+                audio.efecto('clic')
+                audio.callar_narrador()
+                audio.efecto('transicion_dia')
                 self._capturar_raton()
         elif p.fase != 'jugando':
             if k == pygame.K_RETURN and p.tiempo_final > 6:
                 self.estado = 'menu'
+                audio.efecto('clic')
+                audio.callar_narrador()
                 self._capturar_raton()
         elif k == pygame.K_SPACE:
+            if p.jugador.hs <= 0.001:
+                audio.efecto('salto')
             p.jugador.saltar()
         elif k == pygame.K_e:
             p.interactuar()
@@ -336,6 +364,51 @@ class Juego:
             o.dist += (44 - o.dist) * min(1, dt)
             o.pitch += (24 - o.pitch) * min(1, dt)
             o.yaw += ((0 if o.yaw < 180 else 360) - o.yaw) * min(1, dt)
+
+    # ------------------------------------------------------------------ sonido
+    def _sonidos(self, dt):
+        """Qué música, ambiente y sonidos continuos tocan en este cuadro (ver aldea/audio.py)."""
+        p = self.partida
+        if self.estado == 'menu' or p is None:
+            audio.musica('menu')
+            audio.actualizar(dt)
+            return
+        j = p.jugador
+        audio.oyente(j.x, j.z, *self.camaras.vectores_movimiento())
+        if p.intro:
+            audio.musica('menu')
+        elif p.fase == 'jugando':
+            audio.musica({'manana': 'manana', 'regreso': 'tarde'}.get(p.fase_dia(), 'noche'))
+            paso = int(j.fase / math.pi)            # cada media vuelta del ciclo de caminar, un pie toca el suelo
+            if paso != self._paso and j.anim > 0.5 and j.hs <= 0.0:
+                audio.efecto('paso_' + self.mundo.suelo(j.x, j.z))
+            self._paso = paso
+            if self._en_aire and j.hs <= 0.0:
+                audio.efecto('aterrizaje')
+            self._en_aire = j.hs > 0.0
+            audio.pregones(dt, self.vendedores, self.ambiente.hora < 0.6)
+        else:
+            clave = guion.clave_final(p)
+            audio.musica('final_' + clave)
+            self._sonidos_final(p, clave)
+        audio.actualizar(dt, jugando=True, hora=self.ambiente.hora,
+                         analizando=p.fase == 'jugando' and p.analizando is not None)
+
+    def _sonidos_final(self, p, clave):
+        """Narración y efectos del final, al ritmo de los textos que aparecen en pantalla."""
+        pasos = guion.FINALES[clave]['pasos']
+        while self._final_i < len(pasos) and p.tiempo_final >= pasos[self._final_i][0]:
+            cuando, texto = pasos[self._final_i]
+            self._final_i += 1
+            if p.tiempo_final - cuando < 1.0:       # con --final se empieza a mitad: no amontonar voces
+                audio.narrar(f"razon_{p.razon_clave}" if "{razon}" in texto else f"final_{clave}_{self._final_i}",
+                             encolar=True)
+        efectos = guion.EFECTOS_FINAL[clave]
+        while self._final_ef < len(efectos) and p.tiempo_final >= efectos[self._final_ef][0]:
+            cuando, efecto = efectos[self._final_ef]
+            self._final_ef += 1
+            if p.tiempo_final - cuando < 1.0:
+                audio.efecto(efecto)
 
     # ------------------------------------------------------------------ dibujo
     def _dibujar(self):
@@ -593,7 +666,7 @@ class Juego:
 
 def leer_argumentos(argv):
     """Banderas de prueba: --captura f.png --hora h --yaw g --dist m --pitch g --x m --z m
-    --camara 1|2|3 --rol 1|2 --final 1..4 --bot 1|2"""
+    --camara 1|2|3 --rol 1|2 --final 1..4 --bot 1|2 --sin-audio --log-audio (muestra cada sonido)"""
     args, i = {}, 0
     while i < len(argv):
         clave = argv[i]
@@ -601,6 +674,10 @@ def leer_argumentos(argv):
             args['captura'] = argv[i + 1]
         elif clave == '--calidad':
             args['calidad'] = argv[i + 1]
+        elif clave in ('--sin-audio', '--log-audio'):
+            args[clave[2:].replace('-', '_')] = True
+            i += 1
+            continue
         elif clave in ('--hora', '--yaw', '--dist', '--pitch', '--x', '--z', '--camara', '--rol',
                        '--final', '--bot', '--cuadros', '--tfinal'):
             args[clave[2:]] = float(argv[i + 1])
