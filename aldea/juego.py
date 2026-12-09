@@ -9,6 +9,7 @@ from OpenGL.GL import (
     GL_POINTS, GL_POINT_SMOOTH,
     glLoadIdentity, glShadeModel, glColorMaterial, glBlendFunc, glReadPixels,
     glColor4f, glColor3f, glPushMatrix, glPopMatrix, glDepthMask, glTranslatef, glRotatef, glScalef,
+    glPolygonOffset, glCallList, glGenLists, glNewList, glEndList, GL_COMPILE, GL_POLYGON_OFFSET_FILL, GL_QUADS,
     GL_COLOR_BUFFER_BIT, GL_DEPTH_BUFFER_BIT, GL_DEPTH_TEST, GL_LIGHTING,
     GL_COLOR_MATERIAL, GL_NORMALIZE, GL_TEXTURE_2D, GL_PROJECTION, GL_MODELVIEW,
     GL_SMOOTH, GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE, GL_BLEND, GL_SRC_ALPHA,
@@ -16,7 +17,7 @@ from OpenGL.GL import (
 )
 from OpenGL.GLU import gluPerspective
 
-from . import audio, cuarto, guion, malla, modelo, reglas
+from . import audio, cuarto, guion, malla, modelo, reglas, venta
 from .ajustes import A, CALIDADES, RESOLUCIONES
 from .camaras import Camaras, PRIMERA, SEGUNDA, TERCERA
 from .config import ANCHO, ALTO, FPS, VELOCIDAD_HORA
@@ -58,6 +59,7 @@ PELOS = [(0.85, 0.70, 0.30), (0.35, 0.20, 0.10), (0.10, 0.08, 0.07), (0.20, 0.10
 PIELES = [(0.96, 0.78, 0.62), (0.90, 0.70, 0.52), (0.84, 0.64, 0.48), (0.98, 0.82, 0.70), (0.76, 0.56, 0.42)]
 ACC_HOMBRE = [["acc_paja", "acc_barba"], ["acc_gorro", "acc_bufanda"], ["acc_barba", "acc_delantal"], ["acc_gorra"],
               ["acc_gorro"], ["acc_paja"]]
+BRILLO_INSUMO = {"troncos": (1.0, 0.62, 0.25), "huesos": (0.95, 0.95, 1.0), "barro": (0.85, 0.55, 0.3)}
 ACC_MUJER = [["acc_pelo_largo", "acc_falda", "acc_delantal"], ["acc_panuelo", "acc_falda"],
              ["acc_pelo_largo", "acc_falda"], ["acc_panuelo", "acc_falda", "acc_baston"]]
 
@@ -422,7 +424,7 @@ class Juego:
         elif k == pygame.K_RETURN:
             audio.callar_narrador()
             p.narracion_saltada = True
-        elif k == pygame.K_SPACE:
+        elif k == pygame.K_SPACE and not p.venta:
             if p.jugador.hs <= 0.001:
                 audio.efecto('salto')
             p.jugador.saltar()
@@ -462,7 +464,7 @@ class Juego:
         teclas = pygame.key.get_pressed()
         j = p.jugador
         self._actualizar_polvo(dt)
-        if p.fase == 'jugando' and not p.intro and not p.sueno:
+        if p.fase == 'jugando' and not p.intro and not p.sueno and not p.venta:
             if self.camaras.modo == TERCERA:
                 if teclas[pygame.K_q]:
                     self.camaras.orbital.girar(-70 * dt, 0)
@@ -480,7 +482,7 @@ class Juego:
             j.mover(dx, dz, dt, self.mundo, factor=correr, yaw=orientar)
             if self.camaras.modo != TERCERA:
                 self.camaras.yaw = self.camaras.yaw % 360
-        elif not p.sueno:
+        elif not p.sueno and not p.venta:
             j.mover(0, 0, dt, self.mundo)
         manteniendo = bool(teclas[pygame.K_e])
         p.actualizar(dt, manteniendo)
@@ -630,7 +632,12 @@ class Juego:
                 intro = self.intro
             elif p.fase != 'jugando' and self.final:
                 intro = self.final
+        mezcla = None                       # la cámara se acerca a la venta de un amuleto
+        if p and p.venta and not intro and self.estado == 'jugando' and p.fase == 'jugando':
+            mezcla = venta.plano(p, self.camaras.pos)
         fov = float(A.fov) if self.camaras.modo == PRIMERA and self.estado == 'jugando' else A.fov - 15.0
+        if mezcla:
+            fov += (A.fov - 15.0 - fov) * mezcla[0]
         glMatrixMode(GL_PROJECTION)
         glLoadIdentity()
         gluPerspective(intro.fov(A.fov - 15.0) if intro else fov,
@@ -638,11 +645,12 @@ class Juego:
         glMatrixMode(GL_MODELVIEW)
         glLoadIdentity()
         j = p.jugador if p else None
-        fp = bool(self.estado == 'jugando' and self.camaras.modo == PRIMERA and not intro)
+        fp = bool(self.estado == 'jugando' and self.camaras.modo == PRIMERA and not intro
+                  and not (mezcla and mezcla[0] > 0.12))
         if intro:
             foco = intro.aplicar_camara()
         elif self.estado == 'jugando':
-            self.camaras.aplicar(j)
+            self.camaras.aplicar(j, mezcla)
             foco = [j.x, j.y, j.z]
         else:
             self.camaras.orbital.aplicar()
@@ -651,6 +659,7 @@ class Juego:
         self.ambiente.aplicar(self.mundo.antorchas + (intro.luces_extra() if intro else []), foco, self.tiempo)
 
         self.mundo.noche = max(0.0, min(1.0, (self.ambiente.hora - 0.3) / 0.4))
+        self.mundo.rotas = p.rotas() if p and self.estado == 'jugando' and not intro else set()
         self.mundo.dibujar()
         gente = list(self.vendedores)
         if intro:
@@ -665,7 +674,9 @@ class Juego:
         if intro:
             intro.dibujar_3d(self.tiempo)
         elif p:
+            venta.colgantes(p, self.tex)
             self._objetos_del_juego(p)
+            venta.dibujar(p, self.tex, self.tiempo)
             self._marcadores(p)
             self._dibujar_polvo()
         self._llamas(foco)
@@ -679,9 +690,28 @@ class Juego:
             intro.tras_escena()          # guarda el cuadro para los fundidos encadenados
         self._interfaz()
 
+    _listas_cilindro = {}
+
+    def _cilindro(self, x, y, z, r, h, lados, tapa):
+        """malla.cilindro, pero compilado una vez por forma (estos anillos y haces se dibujan cada cuadro)."""
+        clave = (lados, tapa)
+        if clave not in self._listas_cilindro:
+            lista = glGenLists(1)
+            glNewList(lista, GL_COMPILE)
+            malla.cilindro(0, 0, 0, 1.0, 1.0, lados, tapa=tapa)
+            glEndList()
+            self._listas_cilindro[clave] = lista
+        glPushMatrix()
+        glTranslatef(x, y, z)
+        glScalef(r, h, r)
+        glCallList(self._listas_cilindro[clave])
+        glPopMatrix()
+
     def _marcadores(self, p):
-        """Haz de luz sobre el objetivo y anillos en los caminos de entrada (para saber adónde ir)."""
-        if p.fase != 'jugando' or p.intro:
+        """Guías en el mundo para saber adónde ir: haz de luz y flechas en el suelo hacia el objetivo; de noche,
+        anillos en los caminos de entrada y las vallas que se pueden romper; un anillo del color de cada insumo
+        (con haz de luz si te hace falta)."""
+        if p.fase != 'jugando' or p.intro or p.venta:
             return
         glDisable(GL_LIGHTING)
         glDisable(GL_TEXTURE_2D)
@@ -689,45 +719,114 @@ class Juego:
         glDepthMask(GL_FALSE)
         glBlendFunc(GL_SRC_ALPHA, GL_ONE)
         pulso = 0.75 + 0.25 * math.sin(self.tiempo * 4)
-        if p.fase_dia() == 'noche' and p.rol == 'comerciante':
+        mer = p.rol == 'comerciante'
+        if mer and p.fase_dia() == 'noche':
             for (x, z) in p.mundo.entradas:
                 y = altura(x, z)
                 glColor4f(1.0, 0.85, 0.3, 0.30 * pulso)
-                malla.cilindro(x, y + 0.05, z, 2.0, 0.12, 20, tapa=True)
+                self._cilindro(x, y + 0.05, z, 2.0, 0.12, 20, tapa=True)
                 glColor4f(1.0, 0.85, 0.3, 0.12)
-                malla.cilindro(x, y, z, 0.18, 7.0, 8, tapa=False)
-        for r in p.recursos:
-            if r.activo:
-                glColor4f(0.9, 1.0, 0.8, 0.28 * pulso)
-                malla.cilindro(r.x, r.y + 0.05, r.z, 0.9, 0.08, 14, tapa=True)
+                self._cilindro(x, y, z, 0.18, 7.0, 8, tapa=False)
+            if "destrozo" in p.plan_noche()[0]:
+                self._brillo_valla({i for t in p.tramos_libres(solo_junto=True) for i in t["piezas"]}, pulso)
+        if mer:
+            hace_falta = {k for k, tengo, nec in p.plan_noche()[1] if tengo < nec}
+            for r in p.recursos:
+                if r.activo:
+                    col = BRILLO_INSUMO[r.tipo]
+                    glColor4f(*col, 0.34 * pulso)
+                    self._cilindro(r.x, r.y + 0.05, r.z, 0.9, 0.08, 14, tapa=True)
+                    if r.tipo in hace_falta:
+                        glColor4f(*col, 0.16)
+                        self._cilindro(r.x, r.y, r.z, 0.12, 6.0, 8, tapa=False)
         txt, destino = p.objetivo()
         if destino:
             x, z = destino
             y = altura(x, z)
             glColor4f(0.3, 0.95, 1.0, 0.33 * pulso)
-            malla.cilindro(x, y, z, 0.45, 14.0, 12, tapa=False)
+            self._cilindro(x, y, z, 0.45, 14.0, 12, tapa=False)
             glColor4f(0.3, 0.95, 1.0, 0.55)
-            malla.cilindro(x, y + 0.05, z, 1.4 * pulso, 0.1, 20, tapa=True)
+            self._cilindro(x, y + 0.05, z, 1.4 * pulso, 0.1, 20, tapa=True)
+            self._flechas_suelo(p.jugador, (p.paso_guia(destino) or destino)[:2])
         glDepthMask(GL_TRUE)
         glDisable(GL_BLEND)
         glEnable(GL_LIGHTING)
         glEnable(GL_TEXTURE_2D)
         glColor3f(1, 1, 1)
 
+    def _brillo_valla(self, piezas, pulso):
+        """Las piezas de valla que se pueden romper brillan en rojo, con una cortina de luz encima."""
+        valla = modelo.cargar("valla", self.tex)
+        for i in piezas:
+            x, y, z, yaw, _ = self.mundo.vallas[i]
+            glColor4f(1.0, 0.32, 0.15, 0.55 * pulso)
+            glPushMatrix()
+            glTranslatef(x, y, z)
+            glRotatef(yaw, 0, 1, 0)
+            glScalef(1.0, 1.03, 1.9)
+            for _, lista, _, _ in valla.grupos:
+                glCallList(lista)
+            glPopMatrix()
+            x1, z1 = x + math.cos(math.radians(yaw)) * 1.5, z - math.sin(math.radians(yaw)) * 1.5
+            y1 = altura(x1, z1)
+            glBegin(GL_QUADS)
+            glColor4f(1.0, 0.35, 0.2, 0.3 * pulso)
+            glVertex3f(x, y + 0.05, z)
+            glVertex3f(x1, y1 + 0.05, z1)
+            glColor4f(1.0, 0.35, 0.2, 0.0)
+            glVertex3f(x1, y1 + 2.4, z1)
+            glVertex3f(x, y + 2.4, z)
+            glEnd()
+
+    def _flechas_suelo(self, j, destino):
+        """Flechas en el suelo que salen del jugador hacia el objetivo y avanzan hacia él."""
+        dx, dz = destino[0] - j.x, destino[1] - j.z
+        d = math.hypot(dx, dz)
+        if d < 3.5:
+            return
+        ux, uz = dx / d, dz / d
+        nx, nz = -uz, ux
+        fase = (self.tiempo * 1.6) % 1.0
+        glEnable(GL_POLYGON_OFFSET_FILL)
+        glPolygonOffset(-2.0, -2.0)
+        glBegin(GL_QUADS)
+        for i in range(6):
+            k = i + fase
+            s = 1.7 + k * 1.5
+            if s > d - 1.6:
+                break
+            alfa = 0.55 * min(1.0, k / 0.7) * (1.0 - k / 6.0)
+            glColor4f(0.3, 0.95, 1.0, alfa)
+            cx, cz = j.x + ux * s, j.z + uz * s
+            punta = (cx + ux * 0.32, cz + uz * 0.32)
+            for lado in (1, -1):
+                ala = (cx - ux * 0.22 + nx * lado * 0.48, cz - uz * 0.22 + nz * lado * 0.48)
+                for (px, pz) in (punta, ala, (ala[0] - ux * 0.22, ala[1] - uz * 0.22),
+                                 (punta[0] - ux * 0.22, punta[1] - uz * 0.22)):
+                    glVertex3f(px, altura(px, pz) + 0.1, pz)
+        glEnd()
+        glDisable(GL_POLYGON_OFFSET_FILL)
+
     def _objetos_del_juego(self, p):
-        for r in p.recursos:
-            if not r.activo:
+        if p.rol == 'comerciante':          # los insumos solo le sirven al comerciante
+            for r in p.recursos:
+                if not r.activo:
+                    continue
+                glPushMatrix()
+                glTranslatef(r.x, r.y + 0.05 + 0.04 * math.sin(self.tiempo * 2 + r.x), r.z)
+                glRotatef(self.tiempo * 25 + r.z * 40, 0, 1, 0)
+                modelo.cargar(reglas.MODELO_RECURSO[r.tipo], self.tex).dibujar()
+                glPopMatrix()
+        for q in p.pistas:
+            if q.reparada:
                 continue
             glPushMatrix()
-            glTranslatef(r.x, r.y + 0.05 + 0.04 * math.sin(self.tiempo * 2 + r.x), r.z)
-            glRotatef(self.tiempo * 25 + r.z * 40, 0, 1, 0)
-            modelo.cargar(reglas.MODELO_RECURSO[r.tipo], self.tex).dibujar()
-            glPopMatrix()
-        for q in p.pistas:
-            glPushMatrix()
             glTranslatef(q.x, q.y + 0.04, q.z)
-            glRotatef((q.id * 67) % 360, 0, 1, 0)
+            glRotatef(q.yaw, 0, 1, 0)
+            glPushMatrix()
+            glScalef(q.ancho, 1.0, 1.0)         # el destrozo se estira a lo largo de la valla que rompió
             modelo.cargar(reglas.MODELO_PISTA[q.tipo], self.tex).dibujar()
+            glPopMatrix()
             if q.falsa:
                 glTranslatef(0, 0.3 * math.sin(self.tiempo * 3) + 0.2, 0)
                 modelo.cargar("marca_falsa", self.tex).dibujar()
@@ -845,8 +944,11 @@ class Juego:
         sig_pista = 0.0
         ultimo, atasco = (0.0, 0.0), 0
         pasos = 0
-        while p.fase == 'jugando' and pasos < 30 * 300:
+        while p.fase == 'jugando' and pasos < 30 * 360:   # (las ventas pausan el día)
             pasos += 1
+            if p.venta:
+                p.actualizar(dt, True)
+                continue
             if rol == 'comerciante':
                 destino = None
                 if p.recurso_cercano():
@@ -862,9 +964,15 @@ class Juego:
                 sin_oir = [a for a in visibles if not a.convencido and a.personalidad != 'bromista' and
                            any(q.id not in a.vistas_ids for q in p.activas())]
                 if fase == 'noche' and posibles:
-                    ex, ez = min(p.mundo.entradas, key=lambda e: (e[0] - j.x) ** 2 + (e[1] - j.z) ** 2)
-                    destino = (ex, ez)
-                    if (ex - j.x) ** 2 + (ez - j.z) ** 2 < 25 and sig_pista <= 0:
+                    if posibles[0] == 'destrozo':
+                        tr = p.tramo_sugerido()
+                        destino = (tr['x'], tr['z']) if tr else None
+                        cerca = p.tramo_cercano() is not None
+                    else:
+                        ex, ez = min(p.mundo.entradas, key=lambda e: (e[0] - j.x) ** 2 + (e[1] - j.z) ** 2)
+                        destino = (ex, ez)
+                        cerca = (ex - j.x) ** 2 + (ez - j.z) ** 2 < 25
+                    if cerca and sig_pista <= 0:
                         p.fabricar(posibles[0])
                         sig_pista = 2.5
                     sig_pista -= dt
@@ -884,6 +992,7 @@ class Juego:
                     r = min(falta or lista, key=lambda x: (x.x - j.x) ** 2 + (x.z - j.z) ** 2)
                     destino = (r.x, r.z)
                 if destino:
+                    destino = (p.paso_guia(destino) or destino)[:2]
                     dx, dz = destino[0] - j.x, destino[1] - j.z
                     d = math.hypot(dx, dz) or 1
                     if pasos % 45 == 0:

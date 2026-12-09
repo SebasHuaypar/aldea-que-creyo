@@ -21,6 +21,7 @@ from OpenGL.GL import (
 )
 from . import malla
 from . import modelo
+from .guia import Guia
 from .ajustes import A
 from .config import LADO
 
@@ -51,8 +52,13 @@ class Mundo:
         self.entradas = [tuple(p) for p in d["entradas"]]
         self.arboles = d["arboles"]
         self.antorchas = [(x, altura(x, z) + 2.15, z) for x, z in d["antorchas"]]
+        # vallas de la aldea: van aparte del mapa para poder romperlas (la pista del destrozo)
+        self.vallas = [(x, altura(x, z), z, yaw, linea) for x, z, yaw, linea in d.get("vallas", [])]
+        self.rotas = set()                  # piezas de valla que no se dibujan (las tapa un destrozo)
+        self._l_vallas, self._rotas_lista = None, None
         self.mapa = modelo.cargar("mapa", tex, carpeta="")
         self.noche = 0.0                    # 0 de día, 1 de noche: enciende las ventanas
+        self.guia = Guia(self)              # por dónde rodear murallas, vallas y casas (las flechas del suelo)
         self.aplicar_calidad()
 
     @staticmethod
@@ -70,6 +76,20 @@ class Mundo:
 
     def dibujar(self):
         self.mapa.dibujar(ventanas=self.noche)
+        if self._rotas_lista != self.rotas:      # las vallas sanas, en una display list que se rehace si algo cambia
+            self._rotas_lista = set(self.rotas)
+            valla = modelo.cargar("valla", self.tex)        # (antes de abrir la lista: cargarlo crea las suyas)
+            self._l_vallas = self._l_vallas or glGenLists(1)
+            glNewList(self._l_vallas, GL_COMPILE)
+            for i, (x, y, z, yaw, _) in enumerate(self.vallas):
+                if i not in self.rotas:
+                    glPushMatrix()
+                    glTranslatef(x, y, z)
+                    glRotatef(yaw, 0, 1, 0)
+                    valla.dibujar()
+                    glPopMatrix()
+            glEndList()
+        glCallList(self._l_vallas)
         glCallList(self.l_sombras)
         glCallList(self.l_pasto)
 

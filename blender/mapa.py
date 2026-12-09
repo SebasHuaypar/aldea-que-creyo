@@ -24,7 +24,7 @@ POR = {}   # nombre de modelo -> objeto fuente
 # ----------------------------------------------------------------------------- colocar objetos
 ESTATICOS = []
 DATOS = {"colisiones": [], "antorchas": [], "casas": [], "puestos": [], "camino": [], "arboles": [],
-         "mercaderes": [], "puntos_camino": [], "rutas": {}, "entradas": [], "sitios": {}}
+         "mercaderes": [], "puntos_camino": [], "rutas": {}, "entradas": [], "sitios": {}, "vallas": []}
 
 
 def poner(nombre, x, z, yaw=0.0, esc=1.0, dy=0.0, estatico=True):
@@ -355,14 +355,18 @@ def detalles(puertas):
     poner("banco", -14, 2.0, 180)
     poner("banco", 11.5, 7.0, 40)
     poner("banco", -11.5, 8.0, -30)
-    # vallas simples como hileras de piezas de 1.4 m
+    # vallas simples como hileras de piezas de 1.4 m. No van dentro del mapa: el juego las dibuja una por una
+    # (mapa.json "vallas") para poder romper una cuando el comerciante deja el destrozo
     def valla(x0, z0, x1, z1):
         largo = math.hypot(x1 - x0, z1 - z0)
         n = max(1, int(largo / 1.4))
         yaw = -math.degrees(math.atan2(z1 - z0, x1 - x0))   # el modelo extiende hacia +X de Blender
+        linea = len({p[3] for p in DATOS["vallas"]})
         for i in range(n):
             t = i / n
-            poner("valla", x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, yaw)
+            x, z = x0 + (x1 - x0) * t, z0 + (z1 - z0) * t
+            DECOR.append(poner("valla", x, z, yaw, estatico=False))      # sale en las capturas, no en mapa.obj
+            DATOS["vallas"].append([round(x, 4), round(z, 4), round(yaw, 3), linea])
         DATOS["colisiones"].append(["r", min(x0, x1) - 0.2, min(z0, z1) - 0.2, max(x0, x1) + 0.2, max(z0, z1) + 0.2])
     valla(-30, 15, -19, 15)
     valla(-30, 15, -30, 4)
@@ -626,7 +630,7 @@ def exportar():
 
 
 def construir():
-    for k in ("colisiones", "antorchas", "casas", "puestos", "arboles", "mercaderes", "puntos_camino"):
+    for k in ("colisiones", "antorchas", "casas", "puestos", "arboles", "mercaderes", "puntos_camino", "vallas"):
         DATOS[k] = []
     ESTATICOS.clear()
     PERSONAJES.clear()

@@ -5,7 +5,8 @@ hacen que toda la aldea crea en la Bestia, aunque no exista.
 """
 import math
 import random
-from . import audio, guion
+from . import audio, guion, venta
+from .guia import Guia
 from .mundo import altura
 from .personaje import Personaje
 
@@ -14,6 +15,14 @@ MODELO_PISTA = {"huella": "pista_huella", "aullido": "pista_aullido", "destrozo"
 MODELO_RECURSO = {"troncos": "recurso_troncos", "huesos": "recurso_huesos", "barro": "recurso_barro"}
 RECETAS = {"huella": {"barro": 1, "troncos": 1}, "aullido": {"huesos": 1, "troncos": 1},
            "destrozo": {"troncos": 2}}
+UNA = {"huella": "una huella", "aullido": "un aullido", "destrozo": "un destrozo"}
+INSUMOS = ("troncos", "huesos", "barro")
+# Dónde sale cada insumo (los puntos exactos cambian cada partida): (nombre de la zona, x0, x1, z0, z1)
+ZONAS_TRONCOS = (("el bosque del oeste", -54, -43, -18, 22), ("el bosque del este", 43, 54, -14, 26),
+                 ("el bosque del sur", -24, 22, 41, 47), ("el bosque del norte, tras la muralla", -26, 26, -42, -35))
+ZONA_HUESOS = ("el bosque viejo, al norte de la muralla", -20, 20, -60, -45)
+LUGAR_INSUMO = {"troncos": "el bosque, fuera de la aldea", "huesos": "el bosque viejo, al norte de la muralla",
+                "barro": "detrás de las casas o junto al pozo"}
 PERSONALIDADES = {   # umbral = cuántas pistas distintas hacen falta para convencerse
     "miedoso": dict(umbral=1, contagia=0.9, compra=True, texto="Miedoso: se convence con 1 pista"),
     "chismoso": dict(umbral=2, contagia=1.0, compra=True, texto="Chismoso: cuenta todo lo que ve"),
@@ -45,7 +54,15 @@ def dif():
     from .ajustes import A
     return DIFICULTADES[A.dificultad]
 VISION = 5.0
+VISION_TIPO = {"destrozo": 8.0}     # una valla rota se ve de más lejos que una huella en el suelo
 ALCANCE = 2.6
+
+
+def _dist_tramo(t, x, z):
+    """Distancia de (x, z) al tramo de valla t."""
+    h = t["largo"] / 2
+    u = max(-h, min(h, (x - t["x"]) * t["ux"] + (z - t["z"]) * t["uz"]))
+    return math.hypot(x - t["x"] - t["ux"] * u, z - t["z"] - t["uz"] * u)
 
 
 class Pista:
@@ -61,6 +78,10 @@ class Pista:
         self.edad = 0.0
         self.bloqueada = 0.0        # el análisis falló: no se puede volver a intentar hasta este momento
         self.revelada = False       # (detective) ya fue descubierta en el mapa
+        self.yaw = (self.id * 67) % 360     # giro del modelo (el destrozo toma el de su valla)
+        self.valla = ()             # destrozo: piezas de valla que tapa
+        self.ancho = 1.0            # destrozo: estiramiento del modelo a lo largo de la valla
+        self.reparada = False       # destrozo desmentido: al caer la noche los aldeanos arreglan la valla
 
 
 class Recurso:
@@ -69,6 +90,7 @@ class Recurso:
         self.y = altura(x, z)
         self.activo = True
         self.respawn = 0.0
+        self.zona = LUGAR_INSUMO[tipo]
 
 
 class Aldeano(Personaje):
@@ -219,6 +241,11 @@ class Partida:
         self.fase_prev = "noche"
         self.colectiva_prev = False          # para tocar las campanas cuando toda la aldea empieza a creer
         self.ia_alerta = None                # última pista a la que llegó el detective rival
+        self.venta = None                    # la venta animada de un amuleto (ver venta.py)
+        self.tramos = self._tramos_valla()
+        if getattr(mundo, "guia", None) is None:          # el grafo de rodeos se arma una sola vez
+            mundo.guia = Guia(mundo)
+        self.guia = mundo.guia
         self._asignar_trabajos()
         self._crear_recursos()
         if rol == "detective":
@@ -252,28 +279,158 @@ class Partida:
             a.dormir(self.mundo)
 
     def _crear_recursos(self):
-        """Insumos repartidos al azar por toda la zona, bien separados entre sí (cambian cada partida)."""
+        """Cada insumo sale de su lugar, y los puntos exactos cambian cada partida: troncos en el bosque que
+        rodea la aldea, huesos en el bosque viejo del norte (pasando la muralla) y barro detrás de las casas
+        o junto al pozo, donde hay agua."""
         d = dif()
-        resto = ["troncos"] * (d["troncos"] - 2) + ["barro"] * (d["barro"] - 2) + ["huesos"] * (d["huesos"] - 2)
-        self.rng.shuffle(resto)
-        tipos = (["troncos", "barro", "huesos", "barro", "troncos", "huesos"] + resto)[::-1]   # se sacan desde el final
-        minimo = 17.0
-        intentos = 0
-        while tipos and intentos < 6000:
-            intentos += 1
-            if intentos % 1200 == 0:
-                minimo = max(9.0, minimo - 2.5)
-            x, z = self.rng.uniform(-62, 62), self.rng.uniform(-24, 70)
-            if self.mundo.resolver(x, z, 0.8) != (x, z) or abs(x) > 45 and abs(z) < 24 and False:
+        separacion = {"troncos": 9.0, "huesos": 6.0, "barro": 4.0}
+        for tipo in INSUMOS:
+            elegidos = []
+            for (x, z, zona) in self._sitios_insumo(tipo):
+                if len(elegidos) < d[tipo] and all((x - a) ** 2 + (z - b) ** 2 >= separacion[tipo] ** 2
+                                                   for a, b, _ in elegidos):
+                    elegidos.append((x, z, zona))
+            for x, z, zona in elegidos:
+                r = Recurso(tipo, x, z)
+                r.zona = zona
+                self.recursos.append(r)
+
+    def _libre(self, x, z, r=1.0):
+        return self.mundo.resolver(x, z, r) == (x, z)
+
+    def _puntos_en(self, zona, n):
+        """Hasta n puntos libres al azar dentro de una zona (nombre, x0, x1, z0, z1)."""
+        nombre, x0, x1, z0, z1 = zona
+        out = []
+        for _ in range(80):
+            if len(out) >= n:
+                break
+            x, z = self.rng.uniform(x0, x1), self.rng.uniform(z0, z1)
+            if self._libre(x, z) and all((x - a) ** 2 + (z - b) ** 2 > 36 for a, b, _ in out):
+                out.append((x, z, nombre))
+        return out
+
+    def _sitios_insumo(self, tipo):
+        """Lugares posibles de un insumo, en el orden en que se eligen."""
+        if tipo == "troncos":                   # un poco de cada lado del bosque, alternando
+            zonas = list(ZONAS_TRONCOS)
+            self.rng.shuffle(zonas)
+            listas = [self._puntos_en(z, 4) for z in zonas]
+            return [p for fila in zip(*listas) for p in fila] + [p for l in listas for p in l]
+        if tipo == "huesos":
+            return self._puntos_en(ZONA_HUESOS, 8)
+        # barro: junto al pozo (agua) y detrás de las casas (menos la tienda)
+        sitios = []
+        for _ in range(12):
+            a = self.rng.uniform(0, 2 * math.pi)
+            x, z = 3.2 * math.cos(a), 3.2 * math.sin(a)
+            if self._libre(x, z, 0.9):
+                sitios.append((x, z, "junto al pozo"))
+                break
+        casas = [c for c in self.mundo.casas if "tienda" not in c["rol"]]
+        self.rng.shuffle(casas)
+        dentro = lambda x, z: -35.0 < x < 37.0 and -28.8 < z < 30.0     # sin cruzar la muralla ni las vallas
+        for c in casas:
+            cx, cz = c["x"], c["z"]
+            bx, bz = cx - c["puerta"][0], cz - c["puerta"][1]
+            n = math.hypot(bx, bz) or 1.0
+            bx, bz = bx / n, bz / n
+            ancho, fondo = 3.5, 3.5                 # media casa de ancho y de fondo (de su colisión)
+            for col in self.mundo.colisiones:
+                if col[0] == "r" and col[1] <= cx <= col[3] and col[2] <= cz <= col[4]:
+                    ex, ez = (col[3] - col[1]) / 2, (col[4] - col[2]) / 2
+                    fondo, ancho = (ex, ez) if abs(bx) > abs(bz) else (ez, ex)
+                    break
+            # detrás de la casa (corrido a los lados si hace falta); si no hay sitio (muralla, valla), a un costado
+            # y hacia atrás. (dirección, distancia, corrimiento, cuánto se corre, nombre)
+            for (dx, dz), dist, (lx, lz), corre, nombre in (
+                    ((bx, bz), fondo, (-bz, bx), (0.0, 1.8, -1.8), "detrás de una casa"),
+                    ((-bz, bx), ancho, (bx, bz), (0.0, 1.5), "al lado de una casa"),
+                    ((bz, -bx), ancho, (bx, bz), (0.0, 1.5), "al lado de una casa")):
+                hecho = False
+                for extra in (1.4, 2.3):
+                    for c_ in corre:
+                        x = cx + dx * (dist + extra) + lx * c_
+                        z = cz + dz * (dist + extra) + lz * c_
+                        if dentro(x, z) and self._libre(x, z, 0.9):
+                            sitios.append((x, z, nombre))
+                            hecho = True
+                            break
+                    if hecho:
+                        break
+                if hecho:
+                    break
+        return sitios
+
+    # ------------------------------------------------------------------ vallas (el destrozo)
+    def _tramos_valla(self):
+        """Tramos de valla: dos piezas seguidas de una misma valla. 'junto' = pasa cerca un camino de trabajo o
+        está junto a la puerta de una casa: los aldeanos lo verán. Solo esos se pueden romper (el destrozo)."""
+        vallas = self.mundo.vallas
+        camino = [tuple(p) for ruta in self.mundo.rutas.values() for p in ruta]
+        camino += [tuple(c["puerta"]) for c in self.mundo.casas
+                   if c.get("puerta") and "tienda" not in c["rol"] and "detective" not in c["rol"]]
+        tramos = []
+        for i in range(len(vallas) - 1):
+            a, b = vallas[i], vallas[i + 1]
+            if a[4] != b[4]:
                 continue
-            if x * x + z * z < 9 * 9:
-                continue
-            if any((r.x - x) ** 2 + (r.z - z) ** 2 < minimo * minimo for r in self.recursos):
-                continue
-            n_cerca = sum(1 for r in self.recursos if r.x ** 2 + r.z ** 2 < 36 ** 2)
-            if len(self.recursos) < 6 and x * x + z * z > 36 ** 2:      # los primeros, cerca de la aldea
-                continue
-            self.recursos.append(Recurso(tipos.pop(), x, z))
+            dx, dz = b[0] - a[0], b[2] - a[2]
+            paso = math.hypot(dx, dz)
+            ux, uz = dx / paso, dz / paso
+            sigue = i + 2 < len(vallas) and vallas[i + 2][4] == a[4]
+            largo = 2 * paso if sigue else paso + 1.4
+            cx, cz = a[0] + ux * largo / 2, a[2] + uz * largo / 2
+            cerca = min(math.hypot(px - cx, pz - cz) for px, pz in camino) if camino else 99.0
+            tramos.append(dict(piezas=(i, i + 1), x=cx, z=cz, yaw=a[3], largo=largo, ux=ux, uz=uz, junto=cerca < 7.5))
+        return tramos
+
+    def rotas(self):
+        """Piezas de valla rotas por destrozos que siguen ahí (si la tormenta borra uno, la valla vuelve)."""
+        return {i for q in self.pistas for i in q.valla}
+
+    def tramos_libres(self, solo_junto=False):
+        rotas = self.rotas()
+        return [t for t in self.tramos if not rotas & set(t["piezas"]) and (t["junto"] or not solo_junto)]
+
+    def tramo_cercano(self, radio=ALCANCE + 0.6, solo_junto=True):
+        """El tramo de valla sano (de los que se pueden romper) al alcance del jugador, o None."""
+        j = self.jugador
+        libres = [(t, _dist_tramo(t, j.x, j.z)) for t in self.tramos_libres(solo_junto)]
+        libres = [(t, d) for t, d in libres if d < radio]
+        return min(libres, key=lambda e: e[1])[0] if libres else None
+
+    def tramo_sugerido(self):
+        """El tramo que se puede romper más cercano al jugador (el que marca la guía), o None."""
+        j = self.jugador
+        libres = self.tramos_libres(solo_junto=True)
+        return min(libres, key=lambda t: (t["x"] - j.x) ** 2 + (t["z"] - j.z) ** 2) if libres else None
+
+    def _romper(self, t):
+        """El destrozo: tapa las dos piezas del tramo y el modelo se estira a lo largo de la valla."""
+        q = Pista("destrozo", t["x"], t["z"])
+        q.valla, q.yaw, q.ancho = t["piezas"], t["yaw"], (t["largo"] - 0.1) / 2.2
+        self.pistas.append(q)
+        return q
+
+    # ------------------------------------------------------------------ lo que se muestra en el panel lateral
+    def plan_noche(self):
+        """(trampas que faltan, [(insumo, tengo, necesito)]) para tener las 3 pistas distintas esta noche."""
+        vivas = {q.tipo for q in self.activas()}
+        faltan = [t for t in TIPOS if t not in vivas]
+        nec = {}
+        for t in faltan:
+            for k, v in RECETAS[t].items():
+                nec[k] = nec.get(k, 0) + v
+        return faltan, [(k, min(self.inv[k], nec[k]), nec[k]) for k in INSUMOS if nec.get(k)]
+
+    def clientes_listos(self):
+        return [a for a in self.visibles() if a.convencido and a.compras < 3 and a.enfriamiento <= 0
+                and PERSONALIDADES[a.personalidad]["compra"]]
+
+    def precio_estimado(self):
+        """Lo que se cobra hoy por un amuleto a quien vio dos pistas (para calcular cuántos faltan)."""
+        return round((18 + 8 * 2 + (15 if self.colectiva() else 0)) * dif()["precio"])
 
     def activas(self):
         return [p for p in self.pistas if not p.falsa]
@@ -343,7 +500,7 @@ class Partida:
 
     def interactuar(self):
         """Tecla E. Comerciante: recoger, reforzar pista o vender. Detective: interrogar."""
-        if self.fase != "jugando":
+        if self.fase != "jugando" or self.venta:
             return
         if self.rol == "detective":
             p = self.pista_cercana()
@@ -371,7 +528,7 @@ class Partida:
             r.activo, r.respawn = False, 20.0
             self.inv[r.tipo] += 1
             audio.efecto("recoger")
-            self.aviso(f"+1 {r.tipo}", 1.6, (0.8, 1, 0.8))
+            self.aviso(f"+1 {r.tipo[:-1] if r.tipo.endswith('s') else r.tipo}", 1.6, (0.8, 1, 0.8))
             return
         a = self.cliente_cercano()
         if a:
@@ -427,20 +584,36 @@ class Partida:
         elif a.enfriamiento > 0:
             a.decir("dame_un_momento", 2.0)
         else:
-            p = self.precio(a)
-            self.dinero += p
             a.compras += 1
             self.vendidas += 1
             a.enfriamiento = 16.0
             a.decir("dame_amuleto", 2.5)
-            audio.efecto("venta")
             self._protagonista("comerciante_vende")
-            self.aviso(f"Vendiste protección a {a.nombre}: +${p}", 3.0, (1.0, 0.85, 0.3))
+            self.venta = venta.empezar(self, a)
+            self.venta["precio"] = self.precio(a)
+
+    def _venta(self, dt):
+        """Mientras se entrega el amuleto el día no avanza: solo caminan los demás aldeanos."""
+        v = self.venta
+        v["t"] += dt
+        venta.animar(self, v, dt)
+        for a in self.aldeanos:
+            if not a.dormido and a is not v["a"]:
+                a.pensar(dt, self.mundo)
+        self.ia.mover(0, 0, dt, self.mundo)
+        if not v["cobrado"] and v["t"] >= venta.COBRO:
+            v["cobrado"] = True
+            self.dinero += v["precio"]
+            audio.efecto("venta")
+            self.aviso(f"Vendiste un amuleto a {v['a'].nombre}: +${v['precio']}", 3.0, (1.0, 0.85, 0.3))
+        if v["t"] >= venta.DURACION:
+            venta.terminar(self, v)
+            self.venta = None
             if self.dinero >= DEUDA:
                 self.terminar("gano", "deuda_pagada")
 
     def fabricar(self, tipo):
-        if self.fase != "jugando" or self.rol != "comerciante":
+        if self.fase != "jugando" or self.rol != "comerciante" or self.venta:
             return
         if self.fase_dia() != "noche":
             self.aviso("Hay testigos: deja las pistas de noche, cuando los aldeanos duermen.", 3.0, (1, 0.7, 0.6))
@@ -453,11 +626,28 @@ class Partida:
             falta = ", ".join(f"{v} {k}" for k, v in receta.items())
             self.aviso(f"Necesitas {falta} para fabricar: {tipo}", 2.8, (1, 0.6, 0.6))
             return
+        tramo = None
+        if tipo == "destrozo":
+            tramo = self.tramo_cercano()
+            if tramo is None:
+                if self.tramo_cercano(solo_junto=False):
+                    self.aviso("Por esta valla no pasa nadie: rompe una de las marcadas en rojo, junto a los caminos.",
+                               3.5, (1, 0.6, 0.6))
+                elif not self.tramos_libres(solo_junto=True):
+                    self.aviso("Ya rompiste todas las vallas junto a los caminos: deja otro tipo de pista.", 3.5,
+                               (1, 0.6, 0.6))
+                else:
+                    self.aviso("El destrozo se hace en una valla: acércate a una de las marcadas en rojo.", 3.5,
+                               (1, 0.6, 0.6))
+                return
         for k, v in receta.items():
             self.inv[k] -= v
-        j = self.jugador
-        fx, fz = math.sin(math.radians(j.yaw)), math.cos(math.radians(j.yaw))
-        self.pistas.append(Pista(tipo, j.x + fx * 1.4, j.z + fz * 1.4))
+        if tramo:
+            self._romper(tramo)
+        else:
+            j = self.jugador
+            fx, fz = math.sin(math.radians(j.yaw)), math.cos(math.radians(j.yaw))
+            self.pistas.append(Pista(tipo, j.x + fx * 1.4, j.z + fz * 1.4))
         self.fabricadas += 1
         audio.efecto(f"fabricar_{tipo}")
         self._protagonista("comerciante_coloca")
@@ -499,6 +689,9 @@ class Partida:
             return
         if self.quiz:
             self._quiz(dt)
+            return
+        if self.venta:
+            self._venta(dt)
             return
         self.t += dt
         self.reloj += dt
@@ -601,6 +794,9 @@ class Partida:
             if fase == "noche":
                 for a in self.aldeanos:
                     a.dormir(self.mundo)
+                for q in self.pistas:               # los destrozos desmentidos: la valla ya está arreglada
+                    if q.falsa and q.valla:
+                        q.valla, q.reparada = (), True
             elif fase == "manana":
                 for a in self.aldeanos:
                     a.despertar(self.mundo)
@@ -625,7 +821,7 @@ class Partida:
             for p in self.activas():
                 if p.id in a.vistas_ids:
                     continue
-                if (p.x - a.x) ** 2 + (p.z - a.z) ** 2 < VISION * VISION:
+                if (p.x - a.x) ** 2 + (p.z - a.z) ** 2 < VISION_TIPO.get(p.tipo, VISION) ** 2:
                     a.vistas_ids.add(p.id)
                     a.espera = max(a.espera, 1.8)
                     a.destino = None
@@ -707,7 +903,18 @@ class Partida:
         if self.ia_pistas_t <= 0 and len(self.activas()) < 6 and self.fase_dia() == "noche":
             self.ia_pistas_t = self.rng.uniform(*dif()["ia_pistas"])
             tipo = self.rng.choice(TIPOS)
-            for _ in range(30):
+            if tipo == "destrozo":
+                libres = [t for t in self.tramos_libres(solo_junto=True)
+                          if (t["x"] - self.jugador.x) ** 2 + (t["z"] - self.jugador.z) ** 2 > 36]
+                if libres:
+                    t = self.rng.choice(libres)
+                    self._romper(t)
+                    nx, nz = -t["uz"], t["ux"]                 # se queda al lado de la valla que rompió
+                    if nx * t["x"] + nz * t["z"] > 0:
+                        nx, nz = -nx, -nz
+                    m.destino = (t["x"] + nx * 1.3, t["z"] + nz * 1.3)
+                tipo = None
+            for _ in range(30 if tipo else 0):
                 ex, ez = self.rng.choice(self.mundo.entradas)
                 x, z = ex + self.rng.uniform(-9, 9), ez + self.rng.uniform(-3.5, 3.5)
                 if self.mundo.resolver(x, z, 0.6) == (x, z) and                         (x - self.jugador.x) ** 2 + (z - self.jugador.z) ** 2 > 36:
@@ -890,9 +1097,19 @@ class Partida:
         j = self.jugador
         return min(self.mundo.entradas, key=lambda e: (e[0] - j.x) ** 2 + (e[1] - j.z) ** 2)
 
+    def paso_guia(self, destino):
+        """Si entre el jugador y el destino hay una muralla o una valla, (x, z, qué hacer) del primer punto del
+        rodeo (ver guia.py): ahí apuntan las flechas. Si se puede ir derecho, None."""
+        if not destino:
+            return None
+        return self.guia.paso((self.jugador.x, self.jugador.z), destino)
+
     def objetivo(self):
         """(texto, (x, z) o None). El primer minuto es un tutorial: primero caminar hacia la flecha."""
         texto, destino = self._objetivo()
+        paso = self.paso_guia(destino)
+        if paso:
+            texto = f"{texto}  ·  {paso[2]}"
         if self.ronda == 1 and self.recorrido < 8.0 and self.reloj < 40:
             return ("Camina con W A S D hacia la flecha celeste (Shift corre · Espacio salta · ratón mira)", destino)
         if self.rol == "detective" and self.ronda == 1 and self.desmentidas == 0 and not any(q.revelada for q in self.activas()):
@@ -911,8 +1128,7 @@ class Partida:
             if atacada:
                 q = atacada[0]
                 return (f"¡El detective analiza tu {q.tipo}! Corre a reforzarla (E, cuesta 1 tronco)", (q.x, q.z))
-            listos = [a for a in ald if a.convencido and a.compras < 3 and a.enfriamiento <= 0
-                      and PERSONALIDADES[a.personalidad]["compra"]]
+            listos = self.clientes_listos()
             if listos:
                 a = min(listos, key=dist)
                 return (f"{a.nombre} cree en la Bestia: véndele un amuleto (E) por ${self.precio(a)}", (a.x, a.z))
@@ -923,21 +1139,35 @@ class Partida:
             faltan = [t for t in TIPOS if t not in vivas]
 
             def recoger():
-                for t in faltan:
-                    falta = [k for k, v in RECETAS[t].items() if inv[k] < v]
-                    if falta:
-                        r = self.cercano([x for x in self.recursos if x.activo and x.tipo == falta[0]], j.x, j.z, 999)
-                        return (f"Recoge {falta[0]} (E) para fabricar un {t} esta noche", (r.x, r.z) if r else None)
-                return None
+                """El insumo que falta para las pistas de esta noche, el más cercano."""
+                cortos = [k for k, tengo, nec in self.plan_noche()[1] if tengo < nec]
+                if not cortos:
+                    return None
+                r = self.cercano([x for x in self.recursos if x.activo and x.tipo in cortos], j.x, j.z, 999)
+                tipo = r.tipo if r else cortos[0]
+                para = next((t for t in faltan if tipo in RECETAS[t]), faltan[0])
+                return (f"Recoge {tipo} (E) en {r.zona if r else LUGAR_INSUMO[tipo]}: te falta para {UNA[para]}",
+                        (r.x, r.z) if r else None)
             if fase == "noche":
+                opciones = []
                 for t in faltan:
-                    if all(inv[k] >= v for k, v in RECETAS[t].items()):
-                        return (f"Los aldeanos duermen: nadie te ve. Coloca un {t} ({tecla[t]}) en un camino de entrada "
-                                f"(3 pistas distintas = la aldea entera cree)", e)
+                    if not all(inv[k] >= v for k, v in RECETAS[t].items()):
+                        continue
+                    if t == "destrozo":
+                        tr = self.tramo_sugerido()
+                        if tr:
+                            opciones.append(((tr["x"], tr["z"]), "Los aldeanos duermen: rompe la valla marcada en rojo "
+                                             "junto al camino (V). Será tu destrozo"))
+                    else:
+                        opciones.append((e, f"Los aldeanos duermen: nadie te ve. Deja {UNA[t]} ({tecla[t]}) en el anillo "
+                                         f"dorado de un camino de entrada (3 pistas distintas = la aldea entera cree)"))
+                if opciones:
+                    destino, texto = min(opciones, key=lambda o: (o[0][0] - j.x) ** 2 + (o[0][1] - j.z) ** 2)
+                    return texto, destino
                 rec = recoger()
                 if rec:
                     return rec
-                return ("Pistas listas. Al amanecer los aldeanos las encontrarán; empieza a contar el chisme", None)
+                return ("Tus pistas están puestas. Al amanecer los aldeanos las encontrarán: luego cuéntales el chisme", None)
             sin_oir = [a for a in ald if a.personalidad != "bromista" and not a.convencido
                        and any(q.id not in a.vistas_ids for q in self.activas())]
             if sin_oir:

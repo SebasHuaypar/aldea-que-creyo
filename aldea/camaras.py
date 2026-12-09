@@ -35,7 +35,8 @@ class Camara:
     def acercar(self, d):
         self.dist = max(8.0, min(48.0, self.dist - d))
 
-    def aplicar(self):
+    def vista(self):
+        """(ojo, punto mirado)."""
         yaw, pitch = math.radians(self.yaw), math.radians(self.pitch)
         ox = self.dist * math.cos(pitch) * math.sin(yaw)
         oy = self.dist * math.sin(pitch)
@@ -43,7 +44,11 @@ class Camara:
         cx, cy, cz = self.objetivo[0] + ox, self.objetivo[1] + oy, self.objetivo[2] + oz
         cy = max(cy, altura(cx, cz) + 1.8)       # que la cámara no se hunda en una colina
         self.pos = [cx, cy, cz]
-        gluLookAt(cx, cy, cz, *self.objetivo, 0, 1, 0)
+        return (cx, cy, cz), tuple(self.objetivo)
+
+    def aplicar(self):
+        ojo, mira = self.vista()
+        gluLookAt(*ojo, *mira, 0, 1, 0)
 
     def direccion_adelante(self):
         """Vector (x, z) hacia donde mira la cámara en el plano del suelo."""
@@ -101,11 +106,10 @@ class Camaras:
         bob = math.sin(jugador.fase * 2.0) * 0.045 * jugador.anim
         return jugador.x, jugador.y + jugador.hs + 1.62 * jugador.escala + bob, jugador.z
 
-    def aplicar(self, jugador):
+    def vista(self, jugador):
+        """(ojo, punto mirado) de la cámara activa."""
         if self.modo == TERCERA:
-            self.orbital.aplicar()
-            self.pos = list(self.orbital.pos)
-            return
+            return self.orbital.vista()
         ex, ey, ez = self.ojo(jugador)
         yaw, pitch = math.radians(self.yaw), math.radians(self.pitch)
         if self.modo == PRIMERA:
@@ -114,16 +118,23 @@ class Camaras:
             dx = math.sin(yaw) * math.cos(pitch)
             dy = math.sin(pitch)
             dz = math.cos(yaw) * math.cos(pitch)
-            self.pos = [cx, cy, cz]
-            gluLookAt(cx, cy, cz, cx + dx, cy + dy, cz + dz, 0, 1, 0)
-        else:
-            # segunda persona: cámara delante, mirando al jugador (retrovisor)
-            d = 4.2
-            fx, fz = math.sin(yaw), math.cos(yaw)
-            cx, cz = jugador.x + fx * d, jugador.z + fz * d
-            cy = max(jugador.y + jugador.hs + 1.9 + math.sin(pitch) * 2.5, altura(cx, cz) + 1.2)
-            self.pos = [cx, cy, cz]
-            gluLookAt(cx, cy, cz, jugador.x, jugador.y + 1.25 * jugador.escala, jugador.z, 0, 1, 0)
+            return (cx, cy, cz), (cx + dx, cy + dy, cz + dz)
+        # segunda persona: cámara delante, mirando al jugador (retrovisor)
+        d = 4.2
+        fx, fz = math.sin(yaw), math.cos(yaw)
+        cx, cz = jugador.x + fx * d, jugador.z + fz * d
+        cy = max(jugador.y + jugador.hs + 1.9 + math.sin(pitch) * 2.5, altura(cx, cz) + 1.2)
+        return (cx, cy, cz), (jugador.x, jugador.y + 1.25 * jugador.escala, jugador.z)
+
+    def aplicar(self, jugador, mezcla=None):
+        """mezcla = (peso, ojo, mira): acerca la cámara a otro plano (la venta de un amuleto)."""
+        ojo, mira = self.vista(jugador)
+        if mezcla and mezcla[0] > 0:
+            k, ojo2, mira2 = mezcla
+            ojo = tuple(a + (b - a) * k for a, b in zip(ojo, ojo2))
+            mira = tuple(a + (b - a) * k for a, b in zip(mira, mira2))
+        self.pos = list(ojo)
+        gluLookAt(*ojo, *mira, 0, 1, 0)
 
     def rumbo(self):
         """Dirección (x, z) hacia donde mira la cámara en el suelo (para la brújula)."""

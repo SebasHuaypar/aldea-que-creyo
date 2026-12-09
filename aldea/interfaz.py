@@ -12,12 +12,21 @@ from OpenGL.GL import (
 )
 from OpenGL.GLU import gluProject
 from .config import ANCHO, ALTO
-from . import audio, guion, reglas
+from . import audio, guion, reglas, venta
 from .camaras import NOMBRES
+from .mundo import altura
 from .ajustes import A
 
 COLOR_PISTA = {"huella": (0.65, 0.45, 0.25), "aullido": (0.9, 0.8, 0.3), "destrozo": (0.8, 0.5, 0.5)}
 COLOR_RECURSO = {"troncos": (0.6, 0.4, 0.2), "huesos": (0.95, 0.95, 0.85), "barro": (0.45, 0.3, 0.15)}
+CLARO_RECURSO = {"troncos": (0.95, 0.62, 0.3), "huesos": (0.95, 0.95, 0.88), "barro": (0.78, 0.55, 0.35)}
+ZONA_CORTA = {"troncos": "bosque", "huesos": "bosque norte", "barro": "casas, pozo"}
+TECLA_PISTA = (("Z", "huella"), ("X", "aullido"), ("V", "destrozo"))
+
+
+def unidades(k, n):
+    """'1 tronco', '2 troncos', '1 barro'..."""
+    return f"{n} {k[:-1] if n == 1 and k.endswith('s') else k}"
 
 
 class Texto:
@@ -129,6 +138,9 @@ class Interfaz:
         self.grande = Texto(pygame.font.SysFont("segoeui,arial", 54, bold=True))
         self.matrices = None
         self.tick = 0.0
+        self.flotantes = []          # textos que suben desde un punto del mundo: [texto, x, y, z, nacido, color]
+        self._inv = None             # inventario del cuadro anterior (para el +1 al recoger)
+        self._destello = {}          # insumo -> cuándo subió (la fila del panel brilla)
 
     # ------------------------------------------------------------------ proyección de burbujas
     def guardar_matrices(self):
@@ -144,7 +156,8 @@ class Interfaz:
             return None
         if sz > 1.0 or sz < 0.0:
             return None
-        return sx, ALTO - sy
+        vp = self.matrices[2]                # la interfaz se dibuja en 1280x720 aunque la ventana mida otra cosa
+        return (sx - vp[0]) * ANCHO / vp[2], ALTO - (sy - vp[1]) * ALTO / vp[3]
 
     # ------------------------------------------------------------------ marco 2D
     def inicio(self):
@@ -221,6 +234,11 @@ class Interfaz:
             sx, sy = pt(px, pz)
             if dentro(sx, sy):
                 rect(sx - 1.2, sy - 1.2, 2.4, 2.4, (0.75, 0.6, 0.4, 0.8))
+        rotas = partida.rotas()
+        for i, (x, y, z, yaw, _) in enumerate(partida.mundo.vallas):
+            sx, sy = pt(x, z)
+            if dentro(sx, sy):
+                rect(sx - 1.1, sy - 1.1, 2.2, 2.2, (1.0, 0.3, 0.25, 1) if i in rotas else (0.5, 0.34, 0.2, 0.95))
         # lugares de trabajo y entradas
         for nombre, s in partida.mundo.sitios.items():
             sx, sy = pt(s["x"], s["z"])
@@ -315,8 +333,9 @@ class Interfaz:
         if destino:
             j = partida.jugador
             fx, fz = camaras.rumbo()
-            tx, tz = destino[0] - j.x, destino[1] - j.z
-            dist = math.hypot(tx, tz)
+            dist = math.hypot(destino[0] - j.x, destino[1] - j.z)
+            guia = partida.paso_guia(destino) or destino          # la brújula apunta al paso si hay que rodear
+            tx, tz = guia[0] - j.x, guia[1] - j.z
             ang = math.atan2(-fz * tx + fx * tz, fx * tx + fz * tz)
             ax, ay = x0 + w - 44, 8 + h / 2
             circulo(ax, ay, 24, (0.1, 0.2, 0.25, 0.9), 24)
@@ -331,18 +350,33 @@ class Interfaz:
             self.chico.centrado(f"{dist:.0f} m", ax, ay + 24, (0.7, 1, 1, 1))
 
     def etiquetas_aldeanos(self, partida, camaras):
-        """Nombre y personalidad sobre cada aldeano cercano (para saber a quién hablarle)."""
+        """Nombre y personalidad sobre cada aldeano cercano, y un icono de lo que puedes hacer con él, que se ve
+        de más lejos (moneda: quiere comprar · globo: falta contarle el chisme · ?: sin interrogar)."""
         j = partida.jugador
+        mer = partida.rol == "comerciante"
+        listos = {id(a) for a in partida.clientes_listos()} if mer else set()
+        vivas = partida.activas()
         for a in partida.visibles():
             d2 = (a.x - j.x) ** 2 + (a.z - j.z) ** 2
-            if d2 > 20 * 20:
+            if d2 > 45 * 45 or a.burbuja[1] > 0:
                 continue
             p = self.proyectar(a.x, a.y + a.hs + 2.1 * a.escala, a.z)
             if not p:
                 continue
-            col = (1.0, 0.4, 0.3, 1) if a.convencido else ((1, 0.9, 0.4, 1) if a.vistas_ids else (0.9, 0.9, 0.9, 0.95))
-            if a.burbuja[1] <= 0:
+            icono = None
+            if mer and id(a) in listos:
+                icono = "compra"
+            elif mer and a.personalidad != "bromista" and not a.convencido and any(q.id not in a.vistas_ids for q in vivas):
+                icono = "chisme"
+            elif not mer and not a.interrogado:
+                icono = "pregunta"
+            if d2 <= 20 * 20:
+                col = (1.0, 0.4, 0.3, 1) if a.convencido else ((1, 0.9, 0.4, 1) if a.vistas_ids else (0.9, 0.9, 0.9, 0.95))
                 self.chico.centrado(f"{a.nombre} · {a.personalidad}", p[0], p[1] - 22, col)
+                if icono:
+                    self._icono_aldeano(p[0], p[1] - 40, icono)
+            elif icono:
+                self._icono_aldeano(p[0], p[1] - 14, icono)
 
     DURACION_NARRACION = 19.0
 
@@ -504,6 +538,11 @@ class Interfaz:
     def hud(self, partida, camaras, fps):
         j = partida.jugador
         mer = partida.rol == "comerciante"
+        # primero lo que va pegado al mundo (queda debajo de los paneles)
+        if not partida.venta:
+            self.etiquetas_aldeanos(partida, camaras)
+            self.marca_objetivo(partida)
+        self._flotantes(partida)
         # panel superior izquierdo, compacto
         panel(12, 10, 292, 98 if mer else 90, (1, 0.85, 0.4) if mer else (0.5, 0.85, 1.0))
         rol = "COMERCIANTE" if mer else "DETECTIVE"
@@ -535,6 +574,7 @@ class Interfaz:
         barra(x0, 82, 290, 4, nc / 3.0, (1.0, 0.4, 0.3), (1, 1, 1, 0.12))
         self.chico.dibujar(f"{nc} convencidos" + ("  ·  ¡LA ALDEA CREE!" if partida.colectiva() else "  (3 = toda la aldea)"),
                             x0, 62, (1, 1, 1, 0.9))
+        self.lateral(partida)
         # teclas de fabricación (comerciante): se apagan si faltan insumos
         if mer:
             from . import reglas as R
@@ -549,7 +589,7 @@ class Interfaz:
             self.chico.dibujar("botas $40" if not partida.botas else "botas ✓", x + 40, ALTO - 70,
                                (1, 1, 1, 1) if ok else (0.55, 0.55, 0.55, 1))
         # indicación contextual: la tecla que toca ahora
-        sug = self._sugerencia(partida)
+        sug = None if partida.venta else self._sugerencia(partida)
         if sug:
             letra, texto = sug[:2]
             ancho = self.medio.ancho(texto) + 70
@@ -580,10 +620,201 @@ class Interfaz:
         if partida.tormenta_t > 0:
             self.lluvia(partida.intensidad_tormenta(), self.tick)
         self.objetivo(partida, camaras)
-        self.etiquetas_aldeanos(partida, camaras)
-        if camaras.modo == 1:      # mira
+        if camaras.modo == 1 and not partida.venta:      # mira
             rect(ANCHO / 2 - 1, ALTO / 2 - 8, 2, 16, (1, 1, 1, 0.5))
             rect(ANCHO / 2 - 8, ALTO / 2 - 1, 16, 2, (1, 1, 1, 0.5))
+
+    # ------------------------------------------------------------------ panel lateral (comerciante)
+    def lateral(self, partida):
+        """De noche, los insumos que faltan para las trampas; de día, lo que falta vender para pagar la deuda."""
+        if partida.rol != "comerciante":
+            return
+        if partida.fase_dia() == "noche":
+            self._lateral_noche(partida, 12, 118, 300)
+        else:
+            self._lateral_dia(partida, 12, 118, 300)
+
+    def _check(self, x, y, color):
+        glDisable(GL_TEXTURE_2D)
+        glColor4f(*color)
+        glBegin(GL_LINES)
+        for (a, b), (c, d) in (((x, y + 5), (x + 4, y + 9)), ((x + 4, y + 9), (x + 11, y))):
+            glVertex2f(a, b)
+            glVertex2f(c, d)
+            glVertex2f(a + 1, b)
+            glVertex2f(c + 1, d)
+        glEnd()
+
+    def _lateral_noche(self, partida, x0, y0, w):
+        faltan, filas = partida.plan_noche()
+        acento = (0.6, 0.72, 1.0)
+        h = 60 + 24 * len(filas) + 18 + 26 * 3
+        panel(x0, y0, w, h, acento, 0.9)
+        icono_fase("noche", x0 + 14, y0 + 13, 6)
+        self.chico.dibujar("ESTA NOCHE  ·  TRAMPAS", x0 + 28, y0 + 4, (*acento, 1))
+        tengo, total = sum(f[1] for f in filas), sum(f[2] for f in filas)
+        if total:
+            self.chico.dibujar("Materiales", x0 + 10, y0 + 27, (1, 1, 1, 0.9))
+            cuenta = f"{tengo} / {total}"
+            self.chico.dibujar(cuenta, x0 + w - 12 - self.chico.ancho(cuenta), y0 + 27, (1, 1, 1, 0.95))
+            barra(x0 + 10, y0 + 49, w - 20, 7, tengo / total, (0.5, 0.72, 1.0) if tengo < total else (0.45, 1.0, 0.55),
+                  (1, 1, 1, 0.12))
+        else:
+            self.chico.dibujar("Las 3 pistas distintas ya están puestas", x0 + 10, y0 + 30, (0.55, 1, 0.65, 1))
+        y = y0 + 64
+        for k, t_, n_ in filas:
+            brillo = max(0.0, 1.0 - (self.tick - self._destello.get(k, -9)) / 0.8)
+            if brillo > 0:
+                rect(x0 + 4, y - 2, w - 8, 22, (*CLARO_RECURSO[k], 0.35 * brillo))
+            circulo(x0 + 16, y + 9, 5, (*CLARO_RECURSO[k], 1), 10)
+            completo = t_ >= n_
+            self.chico.dibujar(k, x0 + 28, y, (1, 1, 1, 0.95))
+            self.chico.dibujar(ZONA_CORTA[k], x0 + 96, y, (0.75, 0.8, 0.9, 0.55 if completo else 0.85))
+            ancho = (70 - 4 * (n_ - 1)) / n_
+            for i in range(n_):
+                col = (*CLARO_RECURSO[k], 1) if i < t_ else (1, 1, 1, 0.12)
+                rect(x0 + 188 + i * (ancho + 4), y + 6, ancho, 7, col)
+            if completo:
+                self._check(x0 + 266, y + 3, (0.45, 1, 0.55, 1))
+            else:
+                self.chico.dibujar(f"{t_}/{n_}", x0 + 264, y, (1, 0.75, 0.6, 1))
+            y += 24
+        y += 6
+        rect(x0 + 10, y, w - 20, 1, (1, 1, 1, 0.15))
+        y += 10
+        for letra, tipo in TECLA_PISTA:
+            receta = reglas.RECETAS[tipo]
+            listo = False
+            if tipo not in faltan:
+                estado, col = "puesta", (0.5, 1, 0.6, 1)
+            elif all(partida.inv[k] >= v for k, v in receta.items()):
+                estado = "lista: ve a la valla roja" if tipo == "destrozo" else "lista: ve al anillo dorado"
+                col, listo = (1, 0.88, 0.45, 1), True
+            else:
+                estado = "falta " + ", ".join(unidades(k, v - partida.inv[k]) for k, v in receta.items()
+                                              if partida.inv[k] < v)
+                col = (1, 1, 1, 0.5)
+            rect(x0 + 10, y, 22, 20, (0, 0, 0, 0.4))
+            rect(x0 + 10, y + 19, 22, 1, (1, 1, 1, 0.8 if listo else 0.3))
+            self.chico.centrado(letra, x0 + 21, y + 1, (1, 1, 1, 1 if listo or tipo not in faltan else 0.5))
+            self.chico.dibujar(tipo, x0 + 40, y + 1, (1, 1, 1, 0.95))
+            self.chico.dibujar(estado, x0 + 112, y + 1, col)
+            y += 26
+
+    @staticmethod
+    def _icono_amuleto(cx, cy, a, lleno):
+        """Amuleto chiquito: aro de paja con el rombo dorado al centro."""
+        circulo(cx, cy, 7, (0.75, 0.55, 0.3, a) if lleno else (1, 1, 1, 0.18), 14)
+        circulo(cx, cy, 4.3, (0.05, 0.05, 0.08, 0.9), 12)
+        if lleno:
+            glDisable(GL_TEXTURE_2D)
+            glColor4f(1.0, 0.82, 0.3, a)
+            glBegin(GL_TRIANGLE_FAN)
+            for dx, dy in ((0, -3), (3, 0), (0, 3), (-3, 0)):
+                glVertex2f(cx + dx, cy + dy)
+            glEnd()
+
+    def _lateral_dia(self, partida, x0, y0, w):
+        acento = (1.0, 0.82, 0.35)
+        deuda = reglas.DEUDA
+        falta = max(0, deuda - partida.dinero)
+        precio = partida.precio_estimado()
+        n_faltan = -(-falta // max(1, precio))
+        listos = sorted(partida.clientes_listos(),
+                        key=lambda a: (a.x - partida.jugador.x) ** 2 + (a.z - partida.jugador.z) ** 2)
+        h = 150
+        panel(x0, y0, w, h, acento, 0.9)
+        icono_fase("manana", x0 + 14, y0 + 13, 5)
+        self.chico.dibujar("HOY  ·  VENDE AMULETOS", x0 + 28, y0 + 4, (*acento, 1))
+        self.medio.dibujar(f"${partida.dinero}", x0 + 10, y0 + 24, (1, 1, 1, 1))
+        self.chico.dibujar(f"de ${deuda}", x0 + 16 + self.medio.ancho(f"${partida.dinero}"), y0 + 30, (1, 1, 1, 0.6))
+        barra(x0 + 10, y0 + 56, w - 20, 8, partida.dinero / deuda, (1.0, 0.8, 0.2), (1, 1, 1, 0.12))
+        total = min(14, partida.vendidas + n_faltan)
+        for i in range(total):
+            self._icono_amuleto(x0 + 18 + i * 19, y0 + 80, 1.0, i < partida.vendidas)
+        self.chico.dibujar(f"Faltan ${falta}  ≈ {n_faltan} amuleto{'s' if n_faltan != 1 else ''} más",
+                           x0 + 10, y0 + 94, (1, 1, 1, 0.85))
+        if listos:
+            nombres = "  ·  ".join(f"{a.nombre} ${partida.precio(a)}" for a in listos[:2])
+            self.chico.dibujar(f"Quieren comprar: {len(listos)}", x0 + 10, y0 + 118, (1, 0.85, 0.35, 1))
+            self.chico.dibujar(nombres, x0 + 150, y0 + 118, (1, 1, 1, 0.9))
+        else:
+            self.chico.dibujar("Nadie compra aún: cuenta el chisme (E)", x0 + 10, y0 + 118, (1, 1, 1, 0.55))
+
+    # ------------------------------------------------------------------ guías sobre el mundo
+    def flotar(self, texto, x, y, z, color):
+        self.flotantes.append([texto, x, y, z, self.tick, color])
+        self.flotantes = self.flotantes[-8:]
+
+    def _flotantes(self, partida):
+        """Textos que suben y se desvanecen (+1 tronco al recoger, +$34 al cobrar)."""
+        j = partida.jugador
+        if self._inv is not None:
+            for k, n in partida.inv.items():
+                if n > self._inv.get(k, n):
+                    self._destello[k] = self.tick
+                    self.flotar(f"+{unidades(k, n - self._inv[k])}", j.x, j.y + 2.1, j.z, CLARO_RECURSO[k])
+        self._inv = dict(partida.inv)
+        v = partida.venta
+        if v and v["cobrado"] and not v.get("flotado"):
+            v["flotado"] = True
+            self.flotar(f"+${v['precio']}", j.x, j.y + 2.2, j.z, (1.0, 0.85, 0.3))
+        vivos = []
+        for f in self.flotantes:
+            texto, x, y, z, nacido, col = f
+            u = (self.tick - nacido) / 1.4
+            if u >= 1:
+                continue
+            vivos.append(f)
+            pos = self.proyectar(x, y + 0.9 * u, z)
+            if pos:
+                self.medio.centrado(texto, pos[0], pos[1] - 12, (*col[:3], min(1.0, (1 - u) * 2.2)))
+        self.flotantes = vivos
+
+    def marca_objetivo(self, partida):
+        """Rombo celeste sobre el objetivo, con la distancia (si se ve en pantalla)."""
+        texto, destino = partida.objetivo()
+        if not destino:
+            return
+        j = partida.jugador
+        x, z = destino
+        d = math.hypot(x - j.x, z - j.z)
+        aldeano = any((a.x - x) ** 2 + (a.z - z) ** 2 < 0.36 for a in partida.visibles())
+        if d < 3.0 or (aldeano and d < 20):       # de cerca, a un aldeano ya lo marcan su nombre y su icono
+            return
+        pos = self.proyectar(x, altura(x, z) + (3.9 if aldeano else 3.1), z)
+        if not pos or not (20 < pos[0] < ANCHO - 20 and 20 < pos[1] < ALTO - 20):
+            return
+        cx, cy = pos[0], pos[1] + 3 * math.sin(self.tick * 4)
+        glDisable(GL_TEXTURE_2D)
+        for r, col in ((12, (0.02, 0.1, 0.14, 0.85)), (9, (0.3, 0.95, 1.0, 1))):
+            glColor4f(*col)
+            glBegin(GL_TRIANGLE_FAN)
+            for dx, dy in ((0, -r * 1.25), (r, 0), (0, r * 1.25), (-r, 0)):
+                glVertex2f(cx + dx, cy + dy)
+            glEnd()
+        self.chico.centrado(f"{d:.0f} m", cx, cy + 15, (0.75, 1, 1, 1))
+
+    def _icono_aldeano(self, cx, cy, tipo):
+        """Icono sobre la cabeza: moneda (quiere comprar), globo (falta contarle el chisme), ? (sin interrogar)."""
+        if tipo == "compra":
+            circulo(cx, cy, 11, (0.25, 0.15, 0.0, 0.9), 16)
+            circulo(cx, cy, 9, (1.0, 0.8, 0.25, 1), 16)
+            self.chico.centrado("$", cx, cy - 10, (0.35, 0.2, 0.0, 1))
+        elif tipo == "chisme":
+            rect(cx - 13, cy - 9, 26, 17, (1, 1, 1, 0.92))
+            glDisable(GL_TEXTURE_2D)
+            glColor4f(1, 1, 1, 0.92)
+            glBegin(GL_TRIANGLE_FAN)
+            glVertex2f(cx - 6, cy + 8)
+            glVertex2f(cx + 1, cy + 8)
+            glVertex2f(cx - 7, cy + 14)
+            glEnd()
+            for k in (-1, 0, 1):
+                circulo(cx + k * 6, cy, 2, (0.15, 0.15, 0.2, 1), 6)
+        else:
+            circulo(cx, cy, 10, (0.05, 0.12, 0.2, 0.9), 16)
+            self.chico.centrado("?", cx, cy - 10, (0.55, 0.9, 1, 1))
 
     def _sugerencia(self, partida):
         """(tecla, texto) de lo que se puede hacer justo aquí, o None."""
@@ -600,6 +831,20 @@ class Interfaz:
                 if not a.convencido:
                     return "E", f"contarle el chisme a {a.nombre}", (a.x, a.y + a.hs + 2.1 * a.escala, a.z)
                 return None, f"{a.nombre} ({reglas.PERSONALIDADES[a.personalidad]['texto']})"
+            if partida.fase_dia() == "noche":
+                faltan = partida.plan_noche()[0]
+                puede = lambda t: all(partida.inv[k] >= v for k, v in reglas.RECETAS[t].items())
+                t = partida.tramo_cercano()
+                if t and "destrozo" in faltan:
+                    if puede("destrozo"):
+                        return "V", "romper la valla: tu destrozo", (t["x"], altura(t["x"], t["z"]) + 1.7, t["z"])
+                    return None, "Aquí puedes romper la valla (V) cuando tengas 2 troncos"
+                ex, ez = partida.entrada_cercana()
+                j = partida.jugador
+                if (ex - j.x) ** 2 + (ez - j.z) ** 2 < 9:
+                    for letra, tipo in (("Z", "huella"), ("X", "aullido")):
+                        if tipo in faltan and puede(tipo):
+                            return letra, f"dejar {reglas.UNA[tipo]} aquí", (ex, altura(ex, ez) + 1.7, ez)
         else:
             p = partida.pista_cercana()
             if p:
@@ -674,13 +919,14 @@ class Interfaz:
         filas = [("WASD", "mover"), ("Shift", "correr"), ("Espacio", "saltar"), ("Ratón", "mirar"),
                  ("F1  F2  F3", "primera, segunda y tercera persona"),
                  ("E", "recoger · contar el chisme · vender · interrogar · analizar"),
-                 ("Z  X  V", "huella, aullido, destrozo (solo de noche)"), ("B", "botas veloces"),
+                 ("Z  X", "huella y aullido en los caminos (de noche)"), ("V", "destrozo: rompe una valla (de noche)"),
+                 ("B", "botas veloces"),
                  ("F7  F8  F9", "volumen de música, efectos y voces"), ("F10", "campo de visión (POV)"), ("F11", "pantalla completa (solo desde el menú)")]
         y = 225
         for tecla, texto in filas:
             self.chico.dibujar(tecla, ANCHO / 2 - 230, y, (1, 0.85, 0.5, 1))
             self.chico.dibujar(texto, ANCHO / 2 - 90, y, (0.88, 0.9, 0.95, 0.9))
-            y += 32
+            y += 29
         self.chico.centrado("Esc  seguir jugando        M  menú principal        Q  salir del juego", ANCHO / 2, 565,
                             (1, 1, 1, 0.55 + 0.35 * math.sin(t * 3)))
 
