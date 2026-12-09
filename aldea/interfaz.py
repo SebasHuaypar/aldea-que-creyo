@@ -12,7 +12,7 @@ from OpenGL.GL import (
 )
 from OpenGL.GLU import gluProject
 from .config import ANCHO, ALTO
-from . import guion, reglas
+from . import audio, guion, reglas
 from .camaras import NOMBRES
 from .ajustes import A
 
@@ -433,24 +433,24 @@ class Interfaz:
         t = s["t"]
         if p.en_cuarto():
             u = t - 5.2
-            frases = {1: ("Otra noche en la aldea...", "Una huella aquí, un aullido allá... y todos creen en la Bestia.",
-                          "Algo no cuadra. Mañana buscaré las pistas."),
-                      2: ("Ya van dos noches. El miedo crece.", "Quien deja esas pistas lo hace mientras todos duermen.",
-                          "Mañana saldré antes de que despierten."),
-                      3: ("La última noche. Si fallo, la aldea lo creerá para siempre.",
-                          "Una mentira repetida tres veces se vuelve verdad...",
-                          "Mañana demostraré que la Bestia no existe.")}[min(3, s["ronda"])]
+            frases = guion.PENSAMIENTOS[min(3, s["ronda"])]
             for n, f in enumerate(frases):
-                u0 = 0.3 + n * 2.1
-                if u0 <= u < u0 + 2.3:
-                    a = max(0.0, min(1.0, (u - u0) / 0.4, (u0 + 2.3 - u) / 0.4))
-                    w = self.medio.ancho(f) + 56
-                    cx, cy = ANCHO / 2, 110
-                    rect(cx - w / 2, cy - 8, w, 52, (0.05, 0.06, 0.12, 0.8 * a))
+                u0 = 0.3 + n * 4.5
+                if u0 <= u < u0 + 4.5:
+                    if not s.setdefault("voz", set()) >= {n}:
+                        s["voz"].add(n)
+                        audio.narrar(f"pensamiento_{min(3, s['ronda'])}_{n + 1}")
+                    a = max(0.0, min(1.0, (u - u0) / 0.5, (u0 + 4.5 - u) / 0.5))
+                    lineas = self._partir(f, 52)
+                    w = max(self.medio.ancho(l) for l in lineas) + 56
+                    h = 14 + 32 * len(lineas)
+                    cx, cy = ANCHO / 2, 90
+                    rect(cx - w / 2, cy - 8, w, h, (0.05, 0.06, 0.12, 0.8 * a))
                     rect(cx - w / 2, cy - 8, w, 2, (0.6, 0.85, 1, 0.8 * a))
                     for k, (dx, r) in enumerate(((-w / 2 + 40, 9), (-w / 2 + 22, 6), (-w / 2 + 10, 4))):
-                        circulo(cx + dx, cy + 58 + k * 12, r, (0.05, 0.06, 0.12, 0.8 * a))
-                    self.medio.centrado(f, cx, cy, (1, 1, 1, a))
+                        circulo(cx + dx, cy - 8 + h + 10 + k * 12, r, (0.05, 0.06, 0.12, 0.8 * a))
+                    for k, l in enumerate(lineas):
+                        self.medio.centrado(l, cx, cy + 32 * k, (1, 1, 1, a))
             pos = self.proyectar(0.0, 1.45, -2.45)
             if pos:
                 for k in range(3):
@@ -463,7 +463,7 @@ class Interfaz:
             if t < 1.5 and a > 0.4:
                 self.grande.centrado(f"Noche {s['ronda']}", ANCHO / 2, ALTO / 2 - 40, (1, 0.95, 0.8, a))
                 self.chico.centrado("De noche el detective descansa. El comerciante actúa.", ANCHO / 2, ALTO / 2 + 20, (1, 1, 1, a * 0.8))
-            elif t > 11.3 and a > 0.4:
+            elif t > 14.3 and a > 0.4:
                 self.grande.centrado("Amanece", ANCHO / 2, ALTO / 2 - 40, (1, 0.9, 0.6, a))
         self.chico.dibujar("Enter: saltar", ANCHO - 130, 20, (1, 1, 1, 0.35))
 

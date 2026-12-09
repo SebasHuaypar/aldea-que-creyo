@@ -26,7 +26,7 @@ def _caja(x0, y0, z0, x1, y1, z1, col):
 
 def camara(u):
     """u = segundos dentro del cuarto. La cámara se acerca despacio a la cama."""
-    k = min(1.0, u / 7.0)
+    k = min(1.0, u / 10.0)
     ojo = (2.3 - 0.7 * k, 1.9 - 0.4 * k, 1.9 - 0.6 * k)
     gluLookAt(ojo[0], ojo[1], ojo[2], 0.0 + 0.1 * k, 0.75, -1.6, 0, 1, 0)
     return ojo
@@ -35,7 +35,7 @@ def camara(u):
 def luces(u, tiempo):
     for l in (GL_LIGHT0, GL_LIGHT1, GL_LIGHT2, GL_LIGHT3, GL_LIGHT4, GL_LIGHT5, GL_LIGHT6, GL_LIGHT7):
         glDisable(l)
-    alba = max(0.0, min(1.0, (u - 5.2) / 1.5))               # al final entra la luz de la mañana por la ventana
+    alba = max(0.0, min(1.0, (u - 8.3) / 1.5))               # al final entra la luz de la mañana por la ventana
     glLightModelfv(GL_LIGHT_MODEL_AMBIENT, (*_mezcla((0.30, 0.31, 0.42), (0.55, 0.5, 0.42), alba), 1.0))
     # vela de la mesita
     parpadeo = 0.88 + 0.12 * math.sin(tiempo * 11) * math.sin(tiempo * 4.1)
@@ -115,7 +115,7 @@ def _muebles(tiempo):
 
 
 def _ventana(u):
-    alba = max(0.0, min(1.0, (u - 5.2) / 1.5))
+    alba = max(0.0, min(1.0, (u - 8.3) / 1.5))
     col = _mezcla((0.45, 0.55, 0.95), (1.0, 0.88, 0.55), alba)
     _caja(3.1, 1.15, -2.05, 3.2, 2.55, -0.55, (0.25, 0.16, 0.10))           # marco
     glDisable(GL_LIGHTING)

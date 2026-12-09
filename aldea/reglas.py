@@ -755,7 +755,7 @@ class Partida:
         t = self.sueno["t"]
         for fin, f in ((0.8, lambda t: t / 0.8), (1.5, lambda t: 1 - (t - 0.8) / 0.7), (4.4, lambda t: 0.0),
                        (5.2, lambda t: (t - 4.4) / 0.8), (5.9, lambda t: 1 - (t - 5.2) / 0.7),
-                       (11.3, lambda t: 0.0), (12.0, lambda t: (t - 11.3) / 0.7), (13.0, lambda t: 1 - (t - 12.0))):
+                       (14.3, lambda t: 0.0), (15.0, lambda t: (t - 14.3) / 0.7), (16.0, lambda t: 1 - (t - 15.0))):
             if t < fin:
                 return max(0.0, min(1.0, f(t)))
         return 0.0
@@ -766,7 +766,7 @@ class Partida:
     def saltar_sueno(self):
         s = self.sueno
         if s:
-            s["t"] = max(s["t"], 5.2 if s["t"] < 5.2 else 12.0)
+            s["t"] = max(s["t"], 5.2 if s["t"] < 5.2 else 15.0)
 
     def _sueno(self, dt):
         s = self.sueno
@@ -791,7 +791,7 @@ class Partida:
             self.sueno = s
             if self.fase == "jugando":
                 self.aviso("Amanece. Salgamos a buscar lo que dejó el comerciante.", 5.0, (1.0, 0.9, 0.6))
-        if s["t"] >= 13.0:
+        if s["t"] >= 16.0:
             self.sueno = None
 
     # ------------------------------------------------------------------ análisis de una pista (quiz)

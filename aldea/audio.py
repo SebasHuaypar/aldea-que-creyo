@@ -90,6 +90,9 @@ def lista():
             if "{razon}" not in texto:
                 voz = f" (VOZ DEL {paso[2].upper()})" if len(paso) > 2 else ""
                 filas.append(("Narrador", f"voces/narrador/final_{clave}_{i}", f"«{texto}»{voz}"))
+    for n, frases in guion.PENSAMIENTOS.items():
+        for i, texto in enumerate(frases, 1):
+            filas.append(("Narrador", f"voces/narrador/pensamiento_{n}_{i}", f"«{texto}» (VOZ DEL DETECTIVE, baja, como pensando; noche {n})"))
     for clave in guion.RAZONES_EN_PANTALLA:
         filas.append(("Narrador", f"voces/narrador/razon_{clave}", f"«{guion.RAZONES[clave]}» (1.ª línea de un final)"))
     for genero in ("hombre", "mujer"):

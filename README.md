@@ -142,3 +142,5 @@ Al llegar a una pista se pulsa **E** y aparece un mini quiz de 3 opciones (tecla
 
 ## La noche del detective
 De día actúa el detective; de noche, el comerciante. Cuando cae la noche el detective camina a su casa y entra: escena de dormir (cuarto armado por código en `aldea/cuarto.py`: cama, vela, ventana con luna y tablero de pistas) con sus pensamientos, mientras la noche pasa y el comerciante deja pistas. Se puede saltar con Enter. El quiz de análisis tiene interfaz nueva y se cierra rápido (Enter lo cierra al instante).
+
+**Pendiente de Darcy:** voz del detective "pensando" (susurrada, baja) para las 9 frases de la escena de dormir (`PENSAMIENTOS` en `aldea/guion.py`). Archivos: `assets/audio/voces/narrador/pensamiento_<noche>_<1..3>.mp3`. Si no existen, el juego solo muestra el texto. `python -m aldea.audio` lista los textos exactos.

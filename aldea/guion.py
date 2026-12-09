@@ -209,3 +209,18 @@ PREGUNTAS = {
          "El aserrín fresco y la sierra que falta señalan a una persona con herramientas."),
     ],
 }
+
+
+# ---------------------------------------------------------------- pensamientos del detective al dormir
+# Tres frases por noche. Voz: narrador/pensamiento_<noche>_<1..3> (voz del detective, baja, como pensando).
+PENSAMIENTOS = {
+    1: ("Una Bestia, dicen. Y todos lo repiten como si la hubieran visto.",
+        "Pero esas huellas son demasiado perfectas: una garra de verdad nunca dibuja dos veces lo mismo.",
+        "Alguien las pone de noche, cuando nadie mira. Mañana lo descubro."),
+    2: ("Hoy hay más miedo que ayer. El rumor corre más rápido que la verdad.",
+        "El mentiroso trabaja mientras el pueblo duerme... pero ya sé dónde buscar.",
+        "Mañana saldré antes de que despierten."),
+    3: ("Última noche. Si no los convenzo ahora, la Bestia existirá para siempre.",
+        "Una mentira repetida cien veces se vuelve verdad. Yo tengo algo mejor: pruebas.",
+        "Que amanezca de una vez."),
+}
