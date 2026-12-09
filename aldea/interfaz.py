@@ -379,6 +379,18 @@ class Interfaz:
                 self.medio.centrado(r, ANCHO / 2, ALTO / 2 + 20, (1, 1, 1, a))
 
     # ------------------------------------------------------------------ HUD
+    def lluvia(self, k, t):
+        """Líneas de lluvia sobre toda la pantalla (k = intensidad 0..1)."""
+        glDisable(GL_TEXTURE_2D)
+        glColor4f(0.8, 0.9, 1.0, 0.55 * k)
+        glBegin(GL_LINES)
+        for n in range(int(170 * k)):
+            x = (n * 97.0 + t * 90.0) % (ANCHO + 40) - 20
+            y = (n * 53.0 + t * 900.0 * (0.8 + (n % 5) * 0.12)) % (ALTO + 40) - 20
+            glVertex2f(x, y)
+            glVertex2f(x - 7, y + 24)
+        glEnd()
+
     def tecla(self, letra, x, y, activa=True, w=34):
         """Tecla de contorno fino (minimalista)."""
         rect(x, y, w, 30, (0, 0, 0, 0.35 if activa else 0.15))
@@ -463,6 +475,8 @@ class Interfaz:
         self.chico.dibujar(f"{NOMBRES[camaras.modo]}  [F1 F2 F3 / C]   ·   {fps:.0f} FPS", 14, ALTO - 26,
                            (1, 1, 1, 0.55))
         self.minimapa(partida, camaras.yaw)
+        if partida.tormenta_t > 0:
+            self.lluvia(partida.intensidad_tormenta(), self.tick)
         self.objetivo(partida, camaras)
         self.etiquetas_aldeanos(partida, camaras)
         if camaras.modo == 1:      # mira

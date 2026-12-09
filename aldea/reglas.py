@@ -23,6 +23,8 @@ PERSONALIDADES = {   # umbral = cuántas pistas distintas hacen falta para conve
 }
 RONDA_SEG = 100.0
 FASES = ((0.0, 0.26, "noche"), (0.26, 0.56, "manana"), (0.56, 0.76, "regreso"), (0.76, 1.01, "plaza"))
+EVENTOS = ("tormenta", "duda")
+DURACION_TORMENTA = 22.0
 PLAZA_SPOTS = [(0, 3.5), (4.5, 5), (-4.5, 5), (7, -2), (-7, -2), (0, -9), (3.5, -14), (-3.5, -19),
                (2, -23), (-14, 5), (-11.5, 8), (11.5, 7), (8, 11), (-8, 11), (0, 13)]
 RONDAS = 3
@@ -95,6 +97,7 @@ class Aldeano(Personaje):
         self.casa = (0.0, 0.0)      # puerta de su casa
         self.ruta_ida = []          # camino de la aldea a su trabajo
         self.atasco = 0.0
+        self.duda_t = 0.0           # mientras dura, no se deja convencer (suceso de la duda)
 
     def decir(self, clave, seg=2.5, retraso=0.0):
         """Burbuja con el texto guion.ALDEANOS[clave] y su voz (si está grabada)."""
@@ -106,6 +109,7 @@ class Aldeano(Personaje):
         if t > 0:
             self.burbuja = (txt, t - dt)
         self.enfriamiento = max(0.0, self.enfriamiento - dt)
+        self.duda_t = max(0.0, self.duda_t - dt)
         if self.modo == "dormir":
             self.mover(0, 0, dt, mundo)
             return
@@ -184,6 +188,9 @@ class Partida:
         self.intro = False                  # (ya no hay pantalla de presentación: la historia va de subtítulos)
         self.narracion_saltada = False
         self.jugado = 0.0                   # segundos de partida (para el resumen final)
+        # un suceso inesperado por partida: tormenta (borra una pista) o duda (un aldeano deja de creer)
+        self.evento = dict(tipo=self.rng.choice(EVENTOS), ronda=self.rng.choice((2, 3)), f=self.rng.uniform(0.32, 0.5), hecho=False)
+        self.tormenta_t = 0.0
         self.tutorial = {}                  # avisos de ayuda que ya se mostraron
         self.chismes = {}                   # id aldeano -> cuándo le contaste un chisme
         self.recorrido = 0.0                # metros caminados (para el tutorial)
@@ -293,6 +300,9 @@ class Partida:
         if a.personalidad == "bromista":
             return
         antes = a.convencido
+        if a.duda_t > 0:
+            a.convencido = False
+            return
         a.convencido = len(self.vistas_de(a)) >= self._umbral(a)
         if a.convencido and not antes:
             a.decir("bestia_existe", 3.5)
@@ -498,6 +508,7 @@ class Partida:
         for p in self.pistas:
             p.edad += dt
         self._aldeanos(dt)
+        self._evento(dt)
         colectiva = self.colectiva()
         if colectiva and not self.colectiva_prev:
             audio.efecto("campanas")
@@ -515,18 +526,55 @@ class Partida:
                 return nombre
         return "plaza"
 
+    def intensidad_tormenta(self):
+        if self.tormenta_t <= 0:
+            return 0.0
+        return max(0.0, min(1.0, self.tormenta_t / 3.0, (DURACION_TORMENTA - self.tormenta_t) / 3.0 + 0.05))
+
     def hora_ambiente(self):
         """0 = día, 0.5 = atardecer, 1 = noche. Cada ronda empieza de noche (los aldeanos duermen)."""
         f = self.t / RONDA_SEG
         if f < 0.2:
-            return 1.0
-        if f < 0.3:
-            return 1.0 - (f - 0.2) / 0.1
-        if f < 0.56:
-            return 0.0
-        if f < 0.76:
-            return (f - 0.56) / 0.2 * 0.5
-        return 0.5 + (f - 0.76) / 0.24 * 0.5
+            h = 1.0
+        elif f < 0.3:
+            h = 1.0 - (f - 0.2) / 0.1
+        elif f < 0.56:
+            h = 0.0
+        elif f < 0.76:
+            h = (f - 0.56) / 0.2 * 0.5
+        else:
+            h = 0.5 + (f - 0.76) / 0.24 * 0.5
+        return max(h, 0.55 * self.intensidad_tormenta())
+
+    def _evento(self, dt):
+        """El suceso inesperado de la partida: ocurre una vez, en la ronda y el momento sorteados."""
+        if self.tormenta_t > 0:
+            self.tormenta_t = max(0.0, self.tormenta_t - dt)
+        e = self.evento
+        if e["hecho"] or self.ronda != e["ronda"] or self.t / RONDA_SEG < e["f"]:
+            return
+        if e["tipo"] == "tormenta":
+            e["hecho"] = True
+            self.tormenta_t = DURACION_TORMENTA
+            audio.efecto("rugido", vol=0.35)
+            vivas = self.activas()
+            if vivas:
+                q = min(vivas, key=lambda q: (sum(q.id in a.vistas_ids for a in self.aldeanos), -q.edad))
+                self.pistas.remove(q)
+                self.aviso(f"¡Tormenta! La lluvia borró una pista de {q.tipo}.", 6.0, (0.7, 0.85, 1.0))
+            else:
+                self.aviso("¡Tormenta! La lluvia cae sobre la aldea.", 5.0, (0.7, 0.85, 1.0))
+        else:
+            creyentes = [a for a in self.visibles() if a.convencido and a.personalidad != "bromista"]
+            if creyentes:
+                a = min(creyentes, key=lambda a: PERSONALIDADES[a.personalidad]["umbral"] * -1)
+                e["hecho"] = True
+                a.duda_t = 40.0
+                a.convencido = False
+                a.decir("era_falso", 3.5)
+                self.aviso(f"{a.nombre} empieza a dudar: ¿y si todo es un invento? Ya no cree en la Bestia.", 6.0, (1.0, 0.85, 0.6))
+            elif self.t / RONDA_SEG > 0.9:
+                e["hecho"] = True
 
     def _aldeanos(self, dt):
         fase = self.fase_dia()

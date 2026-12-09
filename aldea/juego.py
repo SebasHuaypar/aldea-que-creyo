@@ -5,7 +5,8 @@ import random
 import sys
 import pygame
 from OpenGL.GL import (
-    glViewport, glClear, glClearColor, glEnable, glDisable, glMatrixMode,
+    glViewport, glClear, glClearColor, glEnable, glDisable, glMatrixMode, glPointSize, glBegin, glEnd, glVertex3f,
+    GL_POINTS, GL_POINT_SMOOTH,
     glLoadIdentity, glShadeModel, glColorMaterial, glBlendFunc, glReadPixels,
     glColor4f, glColor3f, glPushMatrix, glPopMatrix, glDepthMask, glTranslatef, glRotatef, glScalef,
     GL_COLOR_BUFFER_BIT, GL_DEPTH_BUFFER_BIT, GL_DEPTH_TEST, GL_LIGHTING,
@@ -105,6 +106,7 @@ class Juego:
         self.tarjeta = None
         self.pausa = False
         self._reiniciar_pendiente = False
+        self.polvo = []             # partículas de polvo al caminar: [x, y, z, vx, vy, vz, vida, (r, g, b)]
         self.creditos = False
         self._paso = 0              # para sonar un paso cada vez que el pie toca el suelo
         self._en_aire = False
@@ -445,6 +447,7 @@ class Juego:
             return
         teclas = pygame.key.get_pressed()
         j = p.jugador
+        self._actualizar_polvo(dt)
         if p.fase == 'jugando' and not p.intro:
             if self.camaras.modo == TERCERA:
                 if teclas[pygame.K_q]:
@@ -499,6 +502,43 @@ class Juego:
             o.pitch += (24 - o.pitch) * min(1, dt)
             o.yaw += ((0 if o.yaw < 180 else 360) - o.yaw) * min(1, dt)
 
+    # ------------------------------------------------------------------ polvo al caminar
+    def _soltar_polvo(self, j, suelo):
+        col = (0.78, 0.66, 0.5) if suelo == 'tierra' else (0.5, 0.68, 0.36)
+        for _ in range(5):
+            self.polvo.append([j.x + random.uniform(-0.25, 0.25), j.y + 0.08, j.z + random.uniform(-0.25, 0.25),
+                               random.uniform(-0.5, 0.5), random.uniform(0.5, 1.2), random.uniform(-0.5, 0.5),
+                               random.uniform(0.35, 0.7), col])
+        del self.polvo[:-60]
+
+    def _actualizar_polvo(self, dt):
+        for q in self.polvo:
+            q[0] += q[3] * dt
+            q[1] += q[4] * dt
+            q[2] += q[5] * dt
+            q[4] *= 1 - 1.5 * dt
+            q[6] -= dt
+        self.polvo = [q for q in self.polvo if q[6] > 0]
+
+    def _dibujar_polvo(self):
+        if not self.polvo or A.calidad == 'baja':
+            return
+        glDisable(GL_LIGHTING)
+        glDisable(GL_TEXTURE_2D)
+        glEnable(GL_BLEND)
+        glDepthMask(GL_FALSE)
+        glEnable(GL_POINT_SMOOTH)
+        glPointSize(10.0 if A.calidad == 'alta' else 7.5)
+        glBegin(GL_POINTS)
+        for q in self.polvo:
+            glColor4f(*q[7], min(0.8, q[6] * 1.4))
+            glVertex3f(q[0], q[1], q[2])
+        glEnd()
+        glDepthMask(GL_TRUE)
+        glEnable(GL_LIGHTING)
+        glEnable(GL_TEXTURE_2D)
+        glColor3f(1, 1, 1)
+
     # ------------------------------------------------------------------ sonido
     def _sonidos(self, dt):
         """Qué música, ambiente y sonidos continuos tocan en este cuadro (ver aldea/audio.py)."""
@@ -518,7 +558,9 @@ class Juego:
             audio.musica({'manana': 'manana', 'regreso': 'tarde'}.get(p.fase_dia(), 'noche'))
             paso = int(j.fase / math.pi)            # cada media vuelta del ciclo de caminar, un pie toca el suelo
             if paso != self._paso and j.anim > 0.5 and j.hs <= 0.0:
-                audio.efecto('paso_' + self.mundo.suelo(j.x, j.z))
+                suelo = self.mundo.suelo(j.x, j.z)
+                audio.efecto('paso_' + suelo)
+                self._soltar_polvo(j, suelo)
             self._paso = paso
             if self._en_aire and j.hs <= 0.0:
                 audio.efecto('aterrizaje')
@@ -584,6 +626,7 @@ class Juego:
         self.ui.guardar_matrices()
         self.ambiente.aplicar(self.mundo.antorchas + (intro.luces_extra() if intro else []), foco, self.tiempo)
 
+        self.mundo.noche = max(0.0, min(1.0, (self.ambiente.hora - 0.3) / 0.4))
         self.mundo.dibujar()
         gente = list(self.vendedores)
         if intro:
@@ -600,6 +643,7 @@ class Juego:
         elif p:
             self._objetos_del_juego(p)
             self._marcadores(p)
+            self._dibujar_polvo()
         self._llamas(foco)
         if self.estado == 'jugando' and p.fase != 'jugando' and not intro:
             self._escena_final(p)

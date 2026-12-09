@@ -80,9 +80,17 @@ class Modelo:
             glEndList()
             self.grupos.append((nombre, lista, tex, info["kd"]))
 
-    def dibujar(self, tintes=None):
-        """Dibuja el modelo. `tintes` = {nombre de material: (r, g, b)} para cambiar colores."""
+    def dibujar(self, tintes=None, ventanas=0.0):
+        """Dibuja el modelo. `tintes` = {nombre de material: (r, g, b)} para cambiar colores.
+        `ventanas` (0 a 1) enciende los vidrios con luz cálida (de noche las casas tienen luz adentro)."""
         for nombre, lista, tex, kd in self.grupos:
+            if ventanas > 0.01 and nombre.split(".")[0] == "vidrio":
+                glDisable(GL_LIGHTING)
+                glDisable(GL_TEXTURE_2D)
+                glColor3f(*(kd[i] * (1 - ventanas) + c * ventanas for i, c in enumerate((1.0, 0.78, 0.36))))
+                glCallList(lista)
+                glEnable(GL_LIGHTING)
+                continue
             if nombre == "brillo":
                 glDisable(GL_LIGHTING)
             if tex is not None:

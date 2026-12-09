@@ -52,6 +52,7 @@ class Mundo:
         self.arboles = d["arboles"]
         self.antorchas = [(x, altura(x, z) + 2.15, z) for x, z in d["antorchas"]]
         self.mapa = modelo.cargar("mapa", tex, carpeta="")
+        self.noche = 0.0                    # 0 de día, 1 de noche: enciende las ventanas
         self.aplicar_calidad()
 
     @staticmethod
@@ -68,7 +69,7 @@ class Mundo:
         self.l_pasto = self._lista(self._matas)
 
     def dibujar(self):
-        self.mapa.dibujar()
+        self.mapa.dibujar(ventanas=self.noche)
         glCallList(self.l_sombras)
         glCallList(self.l_pasto)
 
