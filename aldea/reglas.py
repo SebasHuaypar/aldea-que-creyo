@@ -3,6 +3,7 @@
 Regla de tres: 3 pistas distintas (huella, aullido, destrozo) o 3 aldeanos convencidos
 hacen que toda la aldea crea en la Bestia, aunque no exista.
 """
+import itertools
 import math
 import random
 from . import audio, guion, venta
@@ -423,6 +424,31 @@ class Partida:
             for k, v in RECETAS[t].items():
                 nec[k] = nec.get(k, 0) + v
         return faltan, [(k, min(self.inv[k], nec[k]), nec[k]) for k in INSUMOS if nec.get(k)]
+
+    def huecos_noche(self):
+        """Para el panel: {trampa que falta: [(insumo, lo llevas)]}, un hueco por insumo de la receta. Lo que llevas
+        se reparte para completar la mayor cantidad de trampas (un mismo tronco no cuenta para dos)."""
+        mejor = None
+        for orden in itertools.permutations(self.plan_noche()[0]):
+            resto, huecos, completas, llenos = dict(self.inv), {}, 0, 0
+            for t in orden:
+                fila = []
+                for k, v in RECETAS[t].items():
+                    for _ in range(v):
+                        fila.append((k, resto[k] > 0))
+                        resto[k] = max(0, resto[k] - 1)
+                huecos[t] = fila
+                completas += all(ok for _, ok in fila)
+                llenos += sum(ok for _, ok in fila)
+            if mejor is None or (completas, llenos) > mejor[0]:
+                mejor = ((completas, llenos), huecos)
+        return mejor[1] if mejor else {}
+
+    def sin_chisme(self):
+        """Aldeanos a los que todavía sirve contarles el chisme (no creen y no saben de alguna pista)."""
+        vivas = self.activas()
+        return [a for a in self.visibles() if a.personalidad != "bromista" and not a.convencido
+                and any(q.id not in a.vistas_ids for q in vivas)]
 
     def clientes_listos(self):
         return [a for a in self.visibles() if a.convencido and a.compras < 3 and a.enfriamiento <= 0
@@ -1168,8 +1194,7 @@ class Partida:
                 if rec:
                     return rec
                 return ("Tus pistas están puestas. Al amanecer los aldeanos las encontrarán: luego cuéntales el chisme", None)
-            sin_oir = [a for a in ald if a.personalidad != "bromista" and not a.convencido
-                       and any(q.id not in a.vistas_ids for q in self.activas())]
+            sin_oir = self.sin_chisme()
             if sin_oir:
                 a = min(sin_oir, key=dist)
                 return (f"Cuéntale el chisme a {a.nombre} (E): que repita lo de tus pistas", (a.x, a.z))

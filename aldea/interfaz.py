@@ -20,7 +20,6 @@ from .ajustes import A
 COLOR_PISTA = {"huella": (0.65, 0.45, 0.25), "aullido": (0.9, 0.8, 0.3), "destrozo": (0.8, 0.5, 0.5)}
 COLOR_RECURSO = {"troncos": (0.6, 0.4, 0.2), "huesos": (0.95, 0.95, 0.85), "barro": (0.45, 0.3, 0.15)}
 CLARO_RECURSO = {"troncos": (0.95, 0.62, 0.3), "huesos": (0.95, 0.95, 0.88), "barro": (0.78, 0.55, 0.35)}
-ZONA_CORTA = {"troncos": "bosque", "huesos": "bosque norte", "barro": "casas, pozo"}
 TECLA_PISTA = (("Z", "huella"), ("X", "aullido"), ("V", "destrozo"))
 
 
@@ -355,7 +354,7 @@ class Interfaz:
         j = partida.jugador
         mer = partida.rol == "comerciante"
         listos = {id(a) for a in partida.clientes_listos()} if mer else set()
-        vivas = partida.activas()
+        chisme = {id(a) for a in partida.sin_chisme()} if mer else set()
         for a in partida.visibles():
             d2 = (a.x - j.x) ** 2 + (a.z - j.z) ** 2
             if d2 > 45 * 45 or a.burbuja[1] > 0:
@@ -366,7 +365,7 @@ class Interfaz:
             icono = None
             if mer and id(a) in listos:
                 icono = "compra"
-            elif mer and a.personalidad != "bromista" and not a.convencido and any(q.id not in a.vistas_ids for q in vivas):
+            elif id(a) in chisme:
                 icono = "chisme"
             elif not mer and not a.interrogado:
                 icono = "pregunta"
@@ -626,120 +625,139 @@ class Interfaz:
 
     # ------------------------------------------------------------------ panel lateral (comerciante)
     def lateral(self, partida):
-        """De noche, los insumos que faltan para las trampas; de día, lo que falta vender para pagar la deuda."""
+        """De noche, qué trampas puedes armar con lo que llevas; de día, cuántos amuletos te faltan vender."""
         if partida.rol != "comerciante":
             return
         if partida.fase_dia() == "noche":
-            self._lateral_noche(partida, 12, 118, 300)
+            self._lateral_noche(partida, 12, 118)
         else:
-            self._lateral_dia(partida, 12, 118, 300)
-
-    def _check(self, x, y, color):
-        glDisable(GL_TEXTURE_2D)
-        glColor4f(*color)
-        glBegin(GL_LINES)
-        for (a, b), (c, d) in (((x, y + 5), (x + 4, y + 9)), ((x + 4, y + 9), (x + 11, y))):
-            glVertex2f(a, b)
-            glVertex2f(c, d)
-            glVertex2f(a + 1, b)
-            glVertex2f(c + 1, d)
-        glEnd()
-
-    def _lateral_noche(self, partida, x0, y0, w):
-        faltan, filas = partida.plan_noche()
-        acento = (0.6, 0.72, 1.0)
-        h = 60 + 24 * len(filas) + 18 + 26 * 3
-        panel(x0, y0, w, h, acento, 0.9)
-        icono_fase("noche", x0 + 14, y0 + 13, 6)
-        self.chico.dibujar("ESTA NOCHE  ·  TRAMPAS", x0 + 28, y0 + 4, (*acento, 1))
-        tengo, total = sum(f[1] for f in filas), sum(f[2] for f in filas)
-        if total:
-            self.chico.dibujar("Materiales", x0 + 10, y0 + 27, (1, 1, 1, 0.9))
-            cuenta = f"{tengo} / {total}"
-            self.chico.dibujar(cuenta, x0 + w - 12 - self.chico.ancho(cuenta), y0 + 27, (1, 1, 1, 0.95))
-            barra(x0 + 10, y0 + 49, w - 20, 7, tengo / total, (0.5, 0.72, 1.0) if tengo < total else (0.45, 1.0, 0.55),
-                  (1, 1, 1, 0.12))
-        else:
-            self.chico.dibujar("Las 3 pistas distintas ya están puestas", x0 + 10, y0 + 30, (0.55, 1, 0.65, 1))
-        y = y0 + 64
-        for k, t_, n_ in filas:
-            brillo = max(0.0, 1.0 - (self.tick - self._destello.get(k, -9)) / 0.8)
-            if brillo > 0:
-                rect(x0 + 4, y - 2, w - 8, 22, (*CLARO_RECURSO[k], 0.35 * brillo))
-            circulo(x0 + 16, y + 9, 5, (*CLARO_RECURSO[k], 1), 10)
-            completo = t_ >= n_
-            self.chico.dibujar(k, x0 + 28, y, (1, 1, 1, 0.95))
-            self.chico.dibujar(ZONA_CORTA[k], x0 + 96, y, (0.75, 0.8, 0.9, 0.55 if completo else 0.85))
-            ancho = (70 - 4 * (n_ - 1)) / n_
-            for i in range(n_):
-                col = (*CLARO_RECURSO[k], 1) if i < t_ else (1, 1, 1, 0.12)
-                rect(x0 + 188 + i * (ancho + 4), y + 6, ancho, 7, col)
-            if completo:
-                self._check(x0 + 266, y + 3, (0.45, 1, 0.55, 1))
-            else:
-                self.chico.dibujar(f"{t_}/{n_}", x0 + 264, y, (1, 0.75, 0.6, 1))
-            y += 24
-        y += 6
-        rect(x0 + 10, y, w - 20, 1, (1, 1, 1, 0.15))
-        y += 10
-        for letra, tipo in TECLA_PISTA:
-            receta = reglas.RECETAS[tipo]
-            listo = False
-            if tipo not in faltan:
-                estado, col = "puesta", (0.5, 1, 0.6, 1)
-            elif all(partida.inv[k] >= v for k, v in receta.items()):
-                estado = "lista: ve a la valla roja" if tipo == "destrozo" else "lista: ve al anillo dorado"
-                col, listo = (1, 0.88, 0.45, 1), True
-            else:
-                estado = "falta " + ", ".join(unidades(k, v - partida.inv[k]) for k, v in receta.items()
-                                              if partida.inv[k] < v)
-                col = (1, 1, 1, 0.5)
-            rect(x0 + 10, y, 22, 20, (0, 0, 0, 0.4))
-            rect(x0 + 10, y + 19, 22, 1, (1, 1, 1, 0.8 if listo else 0.3))
-            self.chico.centrado(letra, x0 + 21, y + 1, (1, 1, 1, 1 if listo or tipo not in faltan else 0.5))
-            self.chico.dibujar(tipo, x0 + 40, y + 1, (1, 1, 1, 0.95))
-            self.chico.dibujar(estado, x0 + 112, y + 1, col)
-            y += 26
+            self._lateral_dia(partida, 12, 118)
 
     @staticmethod
-    def _icono_amuleto(cx, cy, a, lleno):
-        """Amuleto chiquito: aro de paja con el rombo dorado al centro."""
-        circulo(cx, cy, 7, (0.75, 0.55, 0.3, a) if lleno else (1, 1, 1, 0.18), 14)
+    def _trazo(x0, y0, x1, y1, grosor, color):
+        """Línea gruesa (un cuadrilátero)."""
+        dx, dy = x1 - x0, y1 - y0
+        n = math.hypot(dx, dy) or 1.0
+        ox, oy = -dy / n * grosor / 2, dx / n * grosor / 2
+        glDisable(GL_TEXTURE_2D)
+        glColor4f(*color)
+        glBegin(GL_QUADS)
+        glVertex2f(x0 + ox, y0 + oy)
+        glVertex2f(x1 + ox, y1 + oy)
+        glVertex2f(x1 - ox, y1 - oy)
+        glVertex2f(x0 - ox, y0 - oy)
+        glEnd()
+
+    def _check(self, x, y, color):
+        """Visto de "hecho" (x, y: esquina de arriba a la izquierda, unos 16 x 12)."""
+        self._trazo(x, y + 6, x + 5, y + 11, 3, color)
+        self._trazo(x + 5, y + 11, x + 15, y, 3, color)
+
+    @staticmethod
+    def _elipse(cx, cy, rx, ry, color, n=16):
+        glDisable(GL_TEXTURE_2D)
+        glColor4f(*color)
+        glBegin(GL_TRIANGLE_FAN)
+        glVertex2f(cx, cy)
+        for i in range(n + 1):
+            a = 6.2832 * i / n
+            glVertex2f(cx + rx * math.cos(a), cy + ry * math.sin(a))
+        glEnd()
+
+    def _icono_insumo(self, k, cx, cy, a=1.0):
+        """Dibujito de cada insumo: un tronco, un hueso o un charco de barro."""
+        if k == "troncos":
+            rect(cx - 9, cy - 4, 13, 8, (0.55, 0.36, 0.2, a))
+            circulo(cx + 4, cy, 4.4, (0.32, 0.2, 0.1, a), 12)
+            circulo(cx + 4, cy, 3.0, (0.88, 0.68, 0.42, a), 12)
+        elif k == "huesos":
+            blanco = (0.96, 0.94, 0.86, a)
+            rect(cx - 6, cy - 1.7, 12, 3.4, blanco)
+            for dx in (-6, 6):
+                for dy in (-2.3, 2.3):
+                    circulo(cx + dx, cy + dy, 2.5, blanco, 8)
+        else:
+            self._elipse(cx, cy + 1, 9, 5.5, (0.4, 0.26, 0.13, a))
+            self._elipse(cx - 2.5, cy - 0.5, 4, 1.8, (0.66, 0.48, 0.3, a))
+
+    def _hueco(self, k, x, y, lleno, brillo=0.0):
+        """Un insumo de la receta: a color si lo llevas, apagado si te falta."""
+        col = CLARO_RECURSO[k]
+        if brillo > 0:
+            rect(x - 3, y - 3, 32, 30, (*col, 0.55 * brillo))
+        rect(x, y, 26, 24, (0, 0, 0, 0.5))
+        borde = (*col, 0.95) if lleno else (1, 1, 1, 0.16)
+        for bx, by, bw, bh in ((x, y, 26, 1), (x, y + 23, 26, 1), (x, y, 1, 24), (x + 25, y, 1, 24)):
+            rect(bx, by, bw, bh, borde)
+        self._icono_insumo(k, x + 13, y + 12, 1.0 if lleno else 0.3)
+
+    def _lateral_noche(self, partida, x0, y0):
+        """Una fila por trampa: su tecla, su nombre y sus insumos. Dorada si ya la puedes poner; visto si está puesta."""
+        faltan = partida.plan_noche()[0]
+        huecos = partida.huecos_noche()
+        acento = (0.6, 0.72, 1.0)
+        w = 200
+        panel(x0, y0, w, 30 + 3 * 32, acento, 0.9)
+        icono_fase("noche", x0 + 14, y0 + 13, 6)
+        self.chico.dibujar("TRAMPAS", x0 + 28, y0 + 4, (*acento, 1))
+        y = y0 + 30
+        for letra, tipo in TECLA_PISTA:
+            puesta = tipo not in faltan
+            fila = huecos.get(tipo, [])
+            lista = not puesta and all(ok for _, ok in fila)
+            if lista:
+                rect(x0 + 4, y - 3, w - 8, 30, (1, 0.8, 0.3, 0.16 + 0.1 * math.sin(self.tick * 5)))
+            rect(x0 + 10, y, 24, 24, (1, 0.82, 0.35, 1) if lista else (0, 0, 0, 0.5))
+            self.chico.dibujar(letra, x0 + 22 - self.chico.ancho(letra) / 2, y + 3, (0.12, 0.08, 0.02, 1) if lista
+                               else (1, 1, 1, 0.35 if puesta else 0.85), sombra=not lista)
+            nombre = (0.55, 1, 0.65, 1) if puesta else ((1, 0.88, 0.45, 1) if lista else (1, 1, 1, 0.9))
+            self.chico.dibujar(tipo, x0 + 42, y + 3, nombre)
+            if puesta:
+                self._check(x0 + 136, y + 6, (0.5, 1, 0.6, 1))
+            else:
+                for n, (k, ok) in enumerate(fila):
+                    brillo = max(0.0, 1.0 - (self.tick - self._destello.get(k, -9)) / 0.8) if ok else 0.0
+                    self._hueco(k, x0 + 118 + n * 34, y, ok, brillo)
+            y += 32
+
+    @staticmethod
+    def _icono_amuleto(cx, cy, lleno):
+        """Amuleto chiquito: aro de paja con el rombo dorado al centro (apagado si falta venderlo)."""
+        circulo(cx, cy, 7, (0.8, 0.58, 0.3, 1) if lleno else (1, 1, 1, 0.16), 14)
         circulo(cx, cy, 4.3, (0.05, 0.05, 0.08, 0.9), 12)
         if lleno:
             glDisable(GL_TEXTURE_2D)
-            glColor4f(1.0, 0.82, 0.3, a)
+            glColor4f(1.0, 0.84, 0.3, 1)
             glBegin(GL_TRIANGLE_FAN)
             for dx, dy in ((0, -3), (3, 0), (0, 3), (-3, 0)):
                 glVertex2f(cx + dx, cy + dy)
             glEnd()
 
-    def _lateral_dia(self, partida, x0, y0, w):
+    def _lateral_dia(self, partida, x0, y0):
+        """Los amuletos que llevas vendidos (dorados) y los que faltan para la deuda (apagados), y a quién ir."""
+        falta = max(0, reglas.DEUDA - partida.dinero)
+        total = min(22, partida.vendidas + -(-falta // max(1, partida.precio_estimado())))
+        listos = len(partida.clientes_listos())
+        chisme = len(partida.sin_chisme())
+        filas = (total + 10) // 11
         acento = (1.0, 0.82, 0.35)
-        deuda = reglas.DEUDA
-        falta = max(0, deuda - partida.dinero)
-        precio = partida.precio_estimado()
-        n_faltan = -(-falta // max(1, precio))
-        listos = sorted(partida.clientes_listos(),
-                        key=lambda a: (a.x - partida.jugador.x) ** 2 + (a.z - partida.jugador.z) ** 2)
-        h = 150
+        w = 230
+        h = 34 + 19 * filas + (30 if listos or chisme else 4)
         panel(x0, y0, w, h, acento, 0.9)
         icono_fase("manana", x0 + 14, y0 + 13, 5)
-        self.chico.dibujar("HOY  ·  VENDE AMULETOS", x0 + 28, y0 + 4, (*acento, 1))
-        self.medio.dibujar(f"${partida.dinero}", x0 + 10, y0 + 24, (1, 1, 1, 1))
-        self.chico.dibujar(f"de ${deuda}", x0 + 16 + self.medio.ancho(f"${partida.dinero}"), y0 + 30, (1, 1, 1, 0.6))
-        barra(x0 + 10, y0 + 56, w - 20, 8, partida.dinero / deuda, (1.0, 0.8, 0.2), (1, 1, 1, 0.12))
-        total = min(14, partida.vendidas + n_faltan)
+        self.chico.dibujar("AMULETOS", x0 + 28, y0 + 4, (*acento, 1))
+        cuenta = f"{partida.vendidas} / {total}"
+        self.chico.dibujar(cuenta, x0 + w - 12 - self.chico.ancho(cuenta), y0 + 4, (1, 1, 1, 0.9))
         for i in range(total):
-            self._icono_amuleto(x0 + 18 + i * 19, y0 + 80, 1.0, i < partida.vendidas)
-        self.chico.dibujar(f"Faltan ${falta}  ≈ {n_faltan} amuleto{'s' if n_faltan != 1 else ''} más",
-                           x0 + 10, y0 + 94, (1, 1, 1, 0.85))
+            self._icono_amuleto(x0 + 18 + (i % 11) * 19, y0 + 40 + (i // 11) * 19, i < partida.vendidas)
+        y = y0 + 34 + 19 * filas
         if listos:
-            nombres = "  ·  ".join(f"{a.nombre} ${partida.precio(a)}" for a in listos[:2])
-            self.chico.dibujar(f"Quieren comprar: {len(listos)}", x0 + 10, y0 + 118, (1, 0.85, 0.35, 1))
-            self.chico.dibujar(nombres, x0 + 150, y0 + 118, (1, 1, 1, 0.9))
-        else:
-            self.chico.dibujar("Nadie compra aún: cuenta el chisme (E)", x0 + 10, y0 + 118, (1, 1, 1, 0.55))
+            self._icono_aldeano(x0 + 22, y + 12, "compra")
+            self.chico.dibujar(f"{listos} {'quiere' if listos == 1 else 'quieren'} comprar", x0 + 40, y + 2,
+                               (1, 0.88, 0.45, 1))
+        elif chisme:
+            self._icono_aldeano(x0 + 22, y + 12, "chisme")
+            self.chico.dibujar("cuéntales el chisme", x0 + 40, y + 2, (1, 1, 1, 0.85))
 
     # ------------------------------------------------------------------ guías sobre el mundo
     def flotar(self, texto, x, y, z, color):
