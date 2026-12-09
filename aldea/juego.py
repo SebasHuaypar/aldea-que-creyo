@@ -20,6 +20,7 @@ from .ajustes import A, CALIDADES, RESOLUCIONES
 from .camaras import Camaras, PRIMERA, SEGUNDA, TERCERA
 from .config import ANCHO, ALTO, FPS, VELOCIDAD_HORA
 from .interfaz import Interfaz
+from .intro import INTROS
 from .luces import Ambiente
 from .mundo import Mundo, altura
 from .personaje import Personaje
@@ -106,6 +107,7 @@ class Juego:
         self._en_aire = False
         self._final_i = 0           # líneas del final ya narradas
         self._final_ef = 0          # efectos del final ya sonados
+        self.intro = None           # animación de la introducción de cada rol
         self._preparar_vendedores()
         rol = args.get('rol')
         if rol or self.captura and args.get('camara'):
@@ -157,6 +159,14 @@ class Juego:
         self.partida = Partida(rol, self.mundo, jugador, ia, aldeanos, rng)
         if self.captura or self.args.get('bot'):
             self.partida.intro = False
+        self.intro = None
+        if not (self.captura or self.args.get('bot')) or 'intro' in self.args:
+            self.intro = INTROS[rol](self.mundo, self.vendedores, aldeanos,
+                                     {'comerciante': LOOK_COMERCIANTE, 'detective': LOOK_DETECTIVE}, self.tex)
+            self.partida.intro = True
+            self.partida.narracion_saltada = True      # la historia la cuenta la animación
+            if 'intro' in self.args:
+                self.intro.adelantar(self.args['intro'])
         self.camaras.yaw = jugador.yaw
         self.camaras.pitch = 0.0
         self.camaras.modo = TERCERA
@@ -167,6 +177,15 @@ class Juego:
         self._final_i = self._final_ef = 0
         if not (self.captura or self.args.get('bot')):
             audio.narrar(f"intro_{rol}")
+        self._capturar_raton()
+
+    def _terminar_intro(self, saltada=False):
+        self.partida.intro = False
+        self.intro = None
+        if saltada:
+            audio.efecto('clic')
+            audio.callar_narrador()
+        audio.efecto('transicion_dia')
         self._capturar_raton()
 
     def _capturar_raton(self):
@@ -269,7 +288,9 @@ class Juego:
     def _tecla(self, k):
         p = self.partida
         if k == pygame.K_ESCAPE:
-            if self.estado == 'menu':
+            if self.estado == 'jugando' and p and p.intro:
+                self._terminar_intro(saltada=True)
+            elif self.estado == 'menu':
                 self.corriendo = False
             elif p.fase == 'jugando':
                 self.pausa = not self.pausa
@@ -342,11 +363,7 @@ class Juego:
             self._capturar_raton()
         elif p.intro:
             if k in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_e):
-                p.intro = False
-                audio.efecto('clic')
-                audio.callar_narrador()
-                audio.efecto('transicion_dia')
-                self._capturar_raton()
+                self._terminar_intro(saltada=True)
         elif p.fase != 'jugando':
             if k == pygame.K_RETURN and p.tiempo_final > 6:
                 self.estado = 'menu'
@@ -388,6 +405,14 @@ class Juego:
             self.ambiente.hora = 0.5
             return
         p = self.partida
+        if p.intro and self.intro:
+            self.intro.actualizar(dt)
+            for v in self.vendedores:
+                v.tiempo += dt
+            self.ambiente.hora = self.intro.hora()
+            if self.intro.terminada() and not self.captura:
+                self._terminar_intro()
+            return
         teclas = pygame.key.get_pressed()
         j = p.jugador
         if p.fase == 'jugando' and not p.intro:
@@ -496,16 +521,20 @@ class Juego:
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
         self.ambiente.fondo()
 
+        p = self.partida
+        intro = self.intro if (p and p.intro and self.estado == 'jugando') else None
+        fov = float(A.fov) if self.camaras.modo == PRIMERA and self.estado == 'jugando' else A.fov - 15.0
         glMatrixMode(GL_PROJECTION)
         glLoadIdentity()
-        gluPerspective(float(A.fov) if self.camaras.modo == PRIMERA and self.estado == 'jugando' else A.fov - 15.0,
+        gluPerspective(intro.fov(A.fov - 15.0) if intro else fov,
                        self.real[0] / max(1, self.real[1]), 0.12, A.p['alcance'])
         glMatrixMode(GL_MODELVIEW)
         glLoadIdentity()
-        p = self.partida
         j = p.jugador if p else None
-        fp = bool(self.estado == 'jugando' and self.camaras.modo == PRIMERA)
-        if self.estado == 'jugando':
+        fp = bool(self.estado == 'jugando' and self.camaras.modo == PRIMERA and not intro)
+        if intro:
+            foco = intro.aplicar_camara()
+        elif self.estado == 'jugando':
             self.camaras.aplicar(j)
             foco = [j.x, j.y, j.z]
         else:
@@ -516,14 +545,18 @@ class Juego:
 
         self.mundo.dibujar()
         gente = list(self.vendedores)
-        if p:
+        if intro:
+            gente += intro.actores()
+        elif p:
             gente += [j, p.ia] + p.visibles()
         for q in gente:
             q.sombra()
         glEnable(GL_TEXTURE_2D)
         for q in gente:
             q.dibujar(primera_persona=(q is j and fp))
-        if p:
+        if intro:
+            intro.dibujar_3d(self.tiempo)
+        elif p:
             self._objetos_del_juego(p)
             self._marcadores(p)
         self._llamas(foco)
@@ -533,6 +566,8 @@ class Juego:
             glClear(GL_DEPTH_BUFFER_BIT)
             glLoadIdentity()
             j.dibujar_brazos_vista()
+        if intro:
+            intro.tras_escena()          # guarda el cuadro para los fundidos encadenados
         self._interfaz()
 
     def _marcadores(self, p):
@@ -656,6 +691,8 @@ class Juego:
         ui.inicio()
         if self.estado == 'menu':
             self.tarjeta = ui.menu(self.tiempo, self._raton_logico())
+        elif self.partida.intro and self.intro:
+            self.intro.dibujar_2d(ui)
         else:
             p = self.partida
             ui.burbujas(p.visibles() + [p.ia], p)
@@ -756,7 +793,8 @@ class Juego:
 
 def leer_argumentos(argv):
     """Banderas de prueba: --captura f.png --hora h --yaw g --dist m --pitch g --x m --z m
-    --camara 1|2|3 --rol 1|2 --final 1..4 --bot 1|2 --sin-audio --log-audio (muestra cada sonido)"""
+    --camara 1|2|3 --rol 1|2 --final 1..4 --bot 1|2 --sin-audio --log-audio (muestra cada sonido)
+    --intro s (la intro animada del rol en el segundo s)"""
     args, i = {}, 0
     while i < len(argv):
         clave = argv[i]
@@ -769,7 +807,7 @@ def leer_argumentos(argv):
             i += 1
             continue
         elif clave in ('--hora', '--yaw', '--dist', '--pitch', '--x', '--z', '--camara', '--rol',
-                       '--final', '--bot', '--cuadros', '--tfinal'):
+                       '--final', '--bot', '--cuadros', '--tfinal', '--intro'):
             args[clave[2:]] = float(argv[i + 1])
         else:
             i += 1

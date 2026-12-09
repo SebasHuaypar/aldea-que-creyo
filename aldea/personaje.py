@@ -34,7 +34,8 @@ class Personaje:
         self.anim = 0.0       # 0 = quieto, 1 = caminando
         self.tiempo = 0.0
         self.vx = self.vz = self.vy = self.hs = 0.0
-        self.modelos = {n: modelo.cargar(n, Personaje.texturas) for n in PARTES + tuple(self.accesorios)}
+        self.brazos = None    # (izquierdo, derecho) en grados: pose fija de los brazos (intro); None = balanceo
+        self.modelos ={n: modelo.cargar(n, Personaje.texturas) for n in PARTES + tuple(self.accesorios)}
 
     # ------------------------------------------------------------------ lógica
     def mover(self, dx, dz, dt, mundo, factor=1.0, yaw=None):
@@ -109,9 +110,11 @@ class Personaje:
             glRotatef(ang, 1, 0, 0)
             self.modelos["personaje_pierna"].dibujar(t)
             glPopMatrix()
-        for lado, ang in ((-1, -paso), (1, paso)):        # brazos
+        for i, (lado, ang) in enumerate(((-1, -paso), (1, paso))):        # brazos
             if primera_persona:
                 break
+            if self.brazos is not None:
+                ang = self.brazos[i]
             glPushMatrix()
             glTranslatef(lado * 0.38, 1.28, 0)
             glRotatef(ang, 1, 0, 0)
