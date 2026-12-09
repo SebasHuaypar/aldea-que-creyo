@@ -724,7 +724,7 @@ class Partida:
     def _desmentir(self, dt, manteniendo_e):
         """Detective (jugador): al acercarse a una pista la descubre; para desmentirla hay que pulsar E y responder el análisis."""
         for q in self.activas():
-            if not q.revelada and (q.x - self.jugador.x) ** 2 + (q.z - self.jugador.z) ** 2 < 36:
+            if not q.revelada and (q.x - self.jugador.x) ** 2 + (q.z - self.jugador.z) ** 2 < 20:
                 q.revelada = True
                 self.aviso(f"¡Encontraste una pista sospechosa: {q.tipo}! Pulsa E junto a ella para analizarla", 5.0, (0.6, 1, 0.8))
                 if self.desmentidas == 0 and not self.tutorial.get("revelada"):
