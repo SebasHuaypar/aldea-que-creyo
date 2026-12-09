@@ -620,7 +620,7 @@ class Juego:
             gluPerspective(A.fov - 5.0, self.real[0] / max(1, self.real[1]), 0.1, 60.0)
             glMatrixMode(GL_MODELVIEW)
             glLoadIdentity()
-            cuarto.dibujar(p.sueno['t'] - 5.2, p.jugador, self.tiempo)
+            cuarto.dibujar((p.sueno['t'] - 5.2) * 9.8 / p.sueno['largo'], p.jugador, self.tiempo)   # el amanecer llega al final
             self.ui.guardar_matrices()
             self._interfaz()
             return

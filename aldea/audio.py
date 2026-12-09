@@ -162,6 +162,16 @@ def existe(rel):
     return bool(_buscar(rel))
 
 
+def duracion(rel):
+    """Segundos que dura el archivo de voces/... o efectos/... (ruta sin extensión), o None si no existe."""
+    for ruta in _buscar(rel)[:1]:
+        try:
+            return pygame.mixer.Sound(ruta).get_length()
+        except pygame.error:
+            return None
+    return None
+
+
 def _sonido(rel):
     """Un Sound para la ruta relativa (sin extensión), eligiendo una variante al azar; None si no hay."""
     rutas = _buscar(rel)

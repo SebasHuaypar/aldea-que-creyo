@@ -746,13 +746,20 @@ class Partida:
         casa = next((c for c in self.mundo.casas if "detective" in c.get("rol", "")), None)
         px, pz = casa["puerta"] if casa else (-16.85, -11.0)
         n = math.hypot(px, pz) or 1.0
+        # los pensamientos se dicen uno tras otro, y el cuarto dura lo que duran sus voces
+        pens, u = [], 0.6
+        for i, texto in enumerate(guion.PENSAMIENTOS[min(3, self.ronda)], 1):
+            d = audio.duracion(f"voces/narrador/pensamiento_{min(3, self.ronda)}_{i}") or max(3.0, 0.07 * len(texto) + 0.8)
+            pens.append((u, d))
+            u += d + 0.9
+        largo = max(6.8, u + 0.4)
         self.sueno = dict(t=0.0, puerta=(px, pz), inicio=(px - px / n * 9.0, pz - pz / n * 9.0),
-                          tele=False, adelanto=False, ronda=self.ronda)
+                          tele=False, adelanto=False, ronda=self.ronda, pens=pens, largo=largo)
         self.analizando = None
 
     def alfa_sueno(self):
         """Opacidad del negro de los fundidos de la escena de dormir."""
-        t = self.sueno["t"]
+        t = self._te()
         for fin, f in ((0.8, lambda t: t / 0.8), (1.5, lambda t: 1 - (t - 0.8) / 0.7), (4.4, lambda t: 0.0),
                        (5.2, lambda t: (t - 4.4) / 0.8), (5.9, lambda t: 1 - (t - 5.2) / 0.7),
                        (14.3, lambda t: 0.0), (15.0, lambda t: (t - 14.3) / 0.7), (16.0, lambda t: 1 - (t - 15.0))):
@@ -760,13 +767,18 @@ class Partida:
                 return max(0.0, min(1.0, f(t)))
         return 0.0
 
+    def _te(self):
+        """Tiempo de la escena como si el cuarto durara siempre 6,8 s (los fundidos de después se desplazan)."""
+        t = self.sueno["t"]
+        return t if t < 5.9 else max(5.9, t - (self.sueno["largo"] - 6.8))
+
     def en_cuarto(self):
-        return bool(self.sueno) and 5.2 <= self.sueno["t"] < 12.0
+        return bool(self.sueno) and 5.2 <= self.sueno["t"] < 5.2 + self.sueno["largo"]
 
     def saltar_sueno(self):
         s = self.sueno
         if s:
-            s["t"] = max(s["t"], 5.2 if s["t"] < 5.2 else 15.0)
+            s["t"] = max(s["t"], 5.2 if s["t"] < 5.2 else 15.0 + s["largo"] - 6.8)
 
     def _sueno(self, dt):
         s = self.sueno
@@ -791,7 +803,7 @@ class Partida:
             self.sueno = s
             if self.fase == "jugando":
                 self.aviso("Amanece. Salgamos a buscar lo que dejó el comerciante.", 5.0, (1.0, 0.9, 0.6))
-        if s["t"] >= 16.0:
+        if s["t"] >= 16.0 + s["largo"] - 6.8:
             self.sueno = None
 
     # ------------------------------------------------------------------ análisis de una pista (quiz)

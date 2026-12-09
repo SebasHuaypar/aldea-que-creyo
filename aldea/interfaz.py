@@ -435,12 +435,13 @@ class Interfaz:
             u = t - 5.2
             frases = guion.PENSAMIENTOS[min(3, s["ronda"])]
             for n, f in enumerate(frases):
-                u0 = 0.3 + n * 4.5
-                if u0 <= u < u0 + 4.5:
+                u0, dur = s["pens"][n]
+                dur += 0.3
+                if u0 <= u < u0 + dur:
                     if not s.setdefault("voz", set()) >= {n}:
                         s["voz"].add(n)
                         audio.narrar(f"pensamiento_{min(3, s['ronda'])}_{n + 1}")
-                    a = max(0.0, min(1.0, (u - u0) / 0.5, (u0 + 4.5 - u) / 0.5))
+                    a = max(0.0, min(1.0, (u - u0) / 0.5, (u0 + dur - u) / 0.5))
                     lineas = self._partir(f, 52)
                     w = max(self.medio.ancho(l) for l in lineas) + 56
                     h = 14 + 32 * len(lineas)
@@ -463,7 +464,7 @@ class Interfaz:
             if t < 1.5 and a > 0.4:
                 self.grande.centrado(f"Noche {s['ronda']}", ANCHO / 2, ALTO / 2 - 40, (1, 0.95, 0.8, a))
                 self.chico.centrado("De noche el detective descansa. El comerciante actúa.", ANCHO / 2, ALTO / 2 + 20, (1, 1, 1, a * 0.8))
-            elif t > 14.3 and a > 0.4:
+            elif p._te() > 14.3 and a > 0.4:
                 self.grande.centrado("Amanece", ANCHO / 2, ALTO / 2 - 40, (1, 0.9, 0.6, a))
         self.chico.dibujar("Enter: saltar", ANCHO - 130, 20, (1, 1, 1, 0.35))
 

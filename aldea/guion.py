@@ -30,6 +30,7 @@ INTRO = {
         ("NOCHE    Ve a cada pista marcada y pulsa E: responde bien el análisis para desmentirla.", (0.65, 0.75, 1, 1)),
     ],
 }
+# Voz del narrador: ElevenLabs "Murdock - Deep & commanding"
 # Lo que dice el narrador en la introducción (los números van en palabras para que la voz los lea bien).
 NARRACION_INTRO = {
     "comerciante": "En la aldea, todos los comerciantes venden... todos menos tú. Le debes doscientas ochenta "
@@ -213,6 +214,7 @@ PREGUNTAS = {
 
 # ---------------------------------------------------------------- pensamientos del detective al dormir
 # Tres frases por noche. Voz: narrador/pensamiento_<noche>_<1..3> (voz del detective, baja, como pensando).
+# Voz: ElevenLabs "David - Deep, Attractive, Mysterious" (la misma del detective)
 PENSAMIENTOS = {
     1: ("Una Bestia, dicen. Y todos lo repiten como si la hubieran visto.",
         "Pero esas huellas son demasiado perfectas: una garra de verdad nunca dibuja dos veces lo mismo.",
