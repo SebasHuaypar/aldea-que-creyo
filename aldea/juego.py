@@ -16,7 +16,7 @@ from OpenGL.GL import (
 )
 from OpenGL.GLU import gluPerspective
 
-from . import audio, guion, malla, modelo, reglas
+from . import audio, cuarto, guion, malla, modelo, reglas
 from .ajustes import A, CALIDADES, RESOLUCIONES
 from .camaras import Camaras, PRIMERA, SEGUNDA, TERCERA
 from .config import ANCHO, ALTO, FPS, VELOCIDAD_HORA
@@ -356,6 +356,12 @@ class Juego:
                 p.aviso(f"Volumen de {nombre}: {round(v * 100)} %   (F7 música · F8 efectos · F9 voces)",
                         2.5, (0.85, 0.95, 1.0))
             return
+        if p and p.sueno and k in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_e) and not self.pausa:
+            p.saltar_sueno()
+            return
+        if p and p.quiz and p.quiz['resultado'] is not None and k in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_e):
+            p.quiz['espera'] = 0.0
+            return
         if p and p.quiz and not self.pausa:
             if k in (pygame.K_1, pygame.K_KP1):
                 p.responder(0)
@@ -456,7 +462,7 @@ class Juego:
         teclas = pygame.key.get_pressed()
         j = p.jugador
         self._actualizar_polvo(dt)
-        if p.fase == 'jugando' and not p.intro:
+        if p.fase == 'jugando' and not p.intro and not p.sueno:
             if self.camaras.modo == TERCERA:
                 if teclas[pygame.K_q]:
                     self.camaras.orbital.girar(-70 * dt, 0)
@@ -474,7 +480,7 @@ class Juego:
             j.mover(dx, dz, dt, self.mundo, factor=correr, yaw=orientar)
             if self.camaras.modo != TERCERA:
                 self.camaras.yaw = self.camaras.yaw % 360
-        else:
+        elif not p.sueno:
             j.mover(0, 0, dt, self.mundo)
         manteniendo = bool(teclas[pygame.K_e])
         p.actualizar(dt, manteniendo)
@@ -608,6 +614,16 @@ class Juego:
         self.ambiente.fondo()
 
         p = self.partida
+        if p and self.estado == 'jugando' and p.fase == 'jugando' and p.en_cuarto():
+            glMatrixMode(GL_PROJECTION)
+            glLoadIdentity()
+            gluPerspective(A.fov - 5.0, self.real[0] / max(1, self.real[1]), 0.1, 60.0)
+            glMatrixMode(GL_MODELVIEW)
+            glLoadIdentity()
+            cuarto.dibujar(p.sueno['t'] - 5.2, p.jugador, self.tiempo)
+            self.ui.guardar_matrices()
+            self._interfaz()
+            return
         intro = None                        # la intro o el final animado que se está viendo
         if p and self.estado == 'jugando':
             if p.intro and self.intro:
@@ -794,8 +810,11 @@ class Juego:
             ui.etiquetas(p)
             ui.tick = self.tiempo
             if p.fase == 'jugando':
-                ui.hud(p, self.camaras, self.fps)
-                ui.transicion(p)
+                if p.sueno:
+                    ui.sueno(p, self.tiempo)
+                else:
+                    ui.hud(p, self.camaras, self.fps)
+                    ui.transicion(p)
                 ui.subtitulos(p)
                 if p.quiz:
                     ui.quiz(p.quiz)

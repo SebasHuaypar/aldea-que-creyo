@@ -380,39 +380,92 @@ class Interfaz:
 
     # ------------------------------------------------------------------ HUD
     def quiz(self, q):
-        """Análisis de una pista: pregunta con tres opciones (1, 2, 3) y barra de tiempo."""
-        rect(0, 0, ANCHO, ALTO, (0, 0, 0, 0.55))
-        x0, w = ANCHO / 2 - 420, 840
-        rect(x0, 120, w, 440, (0.03, 0.05, 0.09, 0.96))
-        rect(x0, 120, w, 2, (0.5, 0.85, 1.0, 0.9))
-        self.chico.dibujar(f"ANÁLISIS DE LA PISTA: {q['pista'].tipo.upper()}", x0 + 24, 138, (0.55, 0.9, 1, 1))
-        frac = max(0.0, q["t"] / q["tmax"])
-        rect(x0 + 24, 172, w - 48, 5, (1, 1, 1, 0.12))
-        rect(x0 + 24, 172, (w - 48) * frac, 5, (1, 0.5, 0.4, 1) if frac < 0.3 else (0.5, 0.85, 1, 1))
-        y = 196
-        for linea in self._partir(q["pregunta"], 62):
-            self.medio.dibujar(linea, x0 + 24, y, (1, 1, 1, 1))
+        """Análisis de una pista: pregunta, tres opciones (1, 2, 3), barra de tiempo y resultado con explicación."""
+        rect(0, 0, ANCHO, ALTO, (0, 0, 0, 0.62))
+        acento = {"huella": (0.95, 0.7, 0.35), "aullido": (0.6, 0.75, 1.0), "destrozo": (0.9, 0.5, 0.45)}.get(
+            q["pista"].tipo, (0.55, 0.9, 1.0))
+        w, h = 860, 470
+        x0, y0 = ANCHO / 2 - w / 2, ALTO / 2 - h / 2 - 10
+        rect(x0 - 1, y0 - 1, w + 2, h + 2, (*acento, 0.35))
+        rect(x0, y0, w, h, (0.04, 0.05, 0.09, 0.97))
+        rect(x0, y0, 6, h, (*acento, 1))
+        self.chico.dibujar(f"ANÁLISIS DE LA PISTA  ·  {q['pista'].tipo.upper()}", x0 + 30, y0 + 20, (*acento, 1))
+        frac = max(0.0, q["t"] / q["tmax"]) if q["resultado"] is None else 0.0
+        seg = f"{max(0, int(q['t']) + 1)} s" if q["resultado"] is None else ""
+        self.chico.dibujar(seg, x0 + w - 30 - self.chico.ancho(seg), y0 + 20, (1, 0.6, 0.5, 1) if frac < 0.3 else (1, 1, 1, 0.8))
+        rect(x0 + 30, y0 + 50, w - 60, 4, (1, 1, 1, 0.1))
+        rect(x0 + 30, y0 + 50, (w - 60) * frac, 4, (1, 0.5, 0.4, 1) if frac < 0.3 else (*acento, 1))
+        y = y0 + 78
+        for linea in self._partir(q["pregunta"], 58):
+            self.medio.dibujar(linea, x0 + 30, y, (1, 1, 1, 1))
             y += 32
-        y += 14
+        y += 18
         for n, op in enumerate(q["opciones"]):
-            col = (1, 1, 1, 0.9)
+            bg, borde, col, marca = (1, 1, 1, 0.05), (1, 1, 1, 0.18), (1, 1, 1, 0.95), ""
             if q["resultado"] is not None:
                 if n == q["correcta"]:
-                    col = (0.5, 1, 0.6, 1)
+                    bg, borde, col, marca = (0.2, 0.7, 0.35, 0.2), (0.4, 1, 0.55, 0.9), (0.75, 1, 0.8, 1), "OK"
                 elif n == q["elegido"]:
-                    col = (1, 0.5, 0.45, 1)
+                    bg, borde, col, marca = (0.8, 0.2, 0.2, 0.2), (1, 0.45, 0.4, 0.9), (1, 0.75, 0.7, 1), "X"
                 else:
-                    col = (1, 1, 1, 0.35)
-            rect(x0 + 24, y, w - 48, 52, (1, 1, 1, 0.06))
-            self.chico.dibujar(f"{n + 1}", x0 + 40, y + 14, (0.55, 0.9, 1, 1))
-            self.chico.dibujar(op, x0 + 80, y + 14, col)
-            y += 62
+                    col = (1, 1, 1, 0.3)
+            rect(x0 + 30, y, w - 60, 54, borde)
+            rect(x0 + 31, y + 1, w - 62, 52, (0.04, 0.05, 0.09, 1))
+            rect(x0 + 31, y + 1, w - 62, 52, bg)
+            rect(x0 + 44, y + 11, 32, 32, (*acento, 0.9) if q["resultado"] is None else (1, 1, 1, 0.12))
+            self.medio.centrado(str(n + 1), x0 + 60, y + 13, (0.05, 0.05, 0.08, 1) if q["resultado"] is None else (1, 1, 1, 0.7))
+            self.chico.dibujar(op, x0 + 94, y + 17, col)
+            if marca:
+                self.medio.dibujar(marca, x0 + w - 70, y + 11, borde)
+            y += 64
         if q["resultado"] is not None:
-            msg = "¡Correcto! Pista desmentida." if q["resultado"] else                 ("Se acabó el tiempo." if q["elegido"] is None else "Incorrecto.")
-            self.chico.dibujar(msg + "  " + q["explica"], x0 + 24, y + 6,
-                               (0.5, 1, 0.6, 1) if q["resultado"] else (1, 0.6, 0.5, 1))
+            ok = q["resultado"]
+            titulo = "Pista desmentida" if ok else ("Se acabó el tiempo" if q["elegido"] is None else "Respuesta incorrecta")
+            self.medio.dibujar(titulo, x0 + 30, y + 6, (0.55, 1, 0.65, 1) if ok else (1, 0.6, 0.5, 1))
+            self.chico.dibujar(q["explica"], x0 + 30, y + 40, (1, 1, 1, 0.75))
+            self.chico.dibujar("Enter: continuar", x0 + w - 30 - self.chico.ancho("Enter: continuar"), y0 + h - 28, (1, 1, 1, 0.4))
         else:
-            self.chico.dibujar("Pulsa 1, 2 o 3", x0 + 24, y + 6, (1, 1, 1, 0.5))
+            self.chico.dibujar("Pulsa 1, 2 o 3", x0 + 30, y + 6, (1, 1, 1, 0.45))
+
+    def sueno(self, p, tiempo):
+        """Escena de dormir del detective: pensamientos en el cuarto y fundidos a negro."""
+        s = p.sueno
+        t = s["t"]
+        if p.en_cuarto():
+            u = t - 5.2
+            frases = {1: ("Otra noche en la aldea...", "Una huella aquí, un aullido allá... y todos creen en la Bestia.",
+                          "Algo no cuadra. Mañana buscaré las pistas."),
+                      2: ("Ya van dos noches. El miedo crece.", "Quien deja esas pistas lo hace mientras todos duermen.",
+                          "Mañana saldré antes de que despierten."),
+                      3: ("La última noche. Si fallo, la aldea lo creerá para siempre.",
+                          "Una mentira repetida tres veces se vuelve verdad...",
+                          "Mañana demostraré que la Bestia no existe.")}[min(3, s["ronda"])]
+            for n, f in enumerate(frases):
+                u0 = 0.3 + n * 2.1
+                if u0 <= u < u0 + 2.3:
+                    a = max(0.0, min(1.0, (u - u0) / 0.4, (u0 + 2.3 - u) / 0.4))
+                    w = self.medio.ancho(f) + 56
+                    cx, cy = ANCHO / 2, 110
+                    rect(cx - w / 2, cy - 8, w, 52, (0.05, 0.06, 0.12, 0.8 * a))
+                    rect(cx - w / 2, cy - 8, w, 2, (0.6, 0.85, 1, 0.8 * a))
+                    for k, (dx, r) in enumerate(((-w / 2 + 40, 9), (-w / 2 + 22, 6), (-w / 2 + 10, 4))):
+                        circulo(cx + dx, cy + 58 + k * 12, r, (0.05, 0.06, 0.12, 0.8 * a))
+                    self.medio.centrado(f, cx, cy, (1, 1, 1, a))
+            pos = self.proyectar(0.0, 1.45, -2.45)
+            if pos:
+                for k in range(3):
+                    ph = (tiempo * 0.5 + k / 3.0) % 1.0
+                    self.medio.dibujar("z", pos[0] + 16 * k + 10 * ph, pos[1] - 40 * ph - 20 * k,
+                                       (0.8, 0.9, 1, 0.9 * math.sin(ph * math.pi)))
+        a = p.alfa_sueno()
+        if a > 0:
+            rect(0, 0, ANCHO, ALTO, (0, 0, 0, a))
+            if t < 1.5 and a > 0.4:
+                self.grande.centrado(f"Noche {s['ronda']}", ANCHO / 2, ALTO / 2 - 40, (1, 0.95, 0.8, a))
+                self.chico.centrado("De noche el detective descansa. El comerciante actúa.", ANCHO / 2, ALTO / 2 + 20, (1, 1, 1, a * 0.8))
+            elif t > 11.3 and a > 0.4:
+                self.grande.centrado("Amanece", ANCHO / 2, ALTO / 2 - 40, (1, 0.9, 0.6, a))
+        self.chico.dibujar("Enter: saltar", ANCHO - 130, 20, (1, 1, 1, 0.35))
 
     @staticmethod
     def _partir(texto, n):

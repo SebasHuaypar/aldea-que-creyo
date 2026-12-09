@@ -139,3 +139,6 @@ Hay que escribir: intro del comerciante, intro del detective, un texto breve por
 
 ## Análisis de pistas (detective)
 Al llegar a una pista se pulsa **E** y aparece un mini quiz de 3 opciones (teclas **1/2/3**) con tiempo límite según la dificultad. Acertar la desmiente; fallar (o agotar el tiempo) cuesta 1 de 3 puntos de **credibilidad** y bloquea esa pista 25 s. Sin credibilidad el detective pierde. Las preguntas viven en `aldea/guion.py` (`PREGUNTAS`, 4 por tipo de pista) para que Darcy pueda añadir más.
+
+## La noche del detective
+De día actúa el detective; de noche, el comerciante. Cuando cae la noche el detective camina a su casa y entra: escena de dormir (cuarto armado por código en `aldea/cuarto.py`: cama, vela, ventana con luna y tablero de pistas) con sus pensamientos, mientras la noche pasa y el comerciante deja pistas. Se puede saltar con Enter. El quiz de análisis tiene interfaz nueva y se cierra rápido (Enter lo cierra al instante).

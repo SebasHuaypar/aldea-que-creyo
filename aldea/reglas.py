@@ -193,6 +193,8 @@ class Partida:
         self.evento = dict(tipo=self.rng.choice(EVENTOS), ronda=self.rng.choice((2, 3)), f=self.rng.uniform(0.32, 0.5), hecho=False)
         self.tormenta_t = 0.0
         self.credibilidad = 3               # detective: errores que puede cometer antes de perder
+        self.sueno = None                   # escena de dormir del detective (ver iniciar_sueno)
+        self.dormido_ronda = 0
         self.quiz = None                    # análisis de una pista en curso (ver iniciar_quiz)
         self.tutorial = {}                  # avisos de ayuda que ya se mostraron
         self.chismes = {}                   # id aldeano -> cuándo le contaste un chisme
@@ -489,6 +491,12 @@ class Partida:
             for a in self.aldeanos:
                 a.pensar(dt, self.mundo)
             return
+        if self.sueno:
+            self._sueno(dt)
+            return
+        if self.rol == "detective" and self.dormido_ronda != self.ronda and self.fase_dia() == "noche" and not self.quiz:
+            self.iniciar_sueno()
+            return
         if self.quiz:
             self._quiz(dt)
             return
@@ -731,6 +739,61 @@ class Partida:
                     self.tutorial["revelada"] = True
                     self.aviso("El análisis es una pregunta: si te equivocas pierdes credibilidad (3 errores y se acabó).", 6.0, (0.8, 0.95, 1))
 
+    # ------------------------------------------------------------------ la noche: el detective duerme
+    def iniciar_sueno(self):
+        """De noche el detective no actúa: camina a su casa, se acuesta y piensa mientras el comerciante deja pistas."""
+        self.dormido_ronda = self.ronda
+        casa = next((c for c in self.mundo.casas if "detective" in c.get("rol", "")), None)
+        px, pz = casa["puerta"] if casa else (-16.85, -11.0)
+        n = math.hypot(px, pz) or 1.0
+        self.sueno = dict(t=0.0, puerta=(px, pz), inicio=(px - px / n * 9.0, pz - pz / n * 9.0),
+                          tele=False, adelanto=False, ronda=self.ronda)
+        self.analizando = None
+
+    def alfa_sueno(self):
+        """Opacidad del negro de los fundidos de la escena de dormir."""
+        t = self.sueno["t"]
+        for fin, f in ((0.8, lambda t: t / 0.8), (1.5, lambda t: 1 - (t - 0.8) / 0.7), (4.4, lambda t: 0.0),
+                       (5.2, lambda t: (t - 4.4) / 0.8), (5.9, lambda t: 1 - (t - 5.2) / 0.7),
+                       (11.3, lambda t: 0.0), (12.0, lambda t: (t - 11.3) / 0.7), (13.0, lambda t: 1 - (t - 12.0))):
+            if t < fin:
+                return max(0.0, min(1.0, f(t)))
+        return 0.0
+
+    def en_cuarto(self):
+        return bool(self.sueno) and 5.2 <= self.sueno["t"] < 12.0
+
+    def saltar_sueno(self):
+        s = self.sueno
+        if s:
+            s["t"] = max(s["t"], 5.2 if s["t"] < 5.2 else 12.0)
+
+    def _sueno(self, dt):
+        s = self.sueno
+        s["t"] += dt
+        j = self.jugador
+        if not s["tele"] and s["t"] >= 0.8:                    # bajo el fundido: aparece a unos pasos de su puerta
+            s["tele"] = True
+            j.x, j.z = s["inicio"]
+        elif s["tele"] and not s["adelanto"] and s["t"] < 4.4:
+            dx, dz = s["puerta"][0] - j.x, s["puerta"][1] - j.z
+            d = math.hypot(dx, dz) or 1.0
+            j.mover(dx / d * (d > 0.9), dz / d * (d > 0.9), dt, self.mundo, factor=0.75)
+        if not s["adelanto"] and s["t"] >= 5.2:                # el cuarto tapa la pantalla: pasa la noche
+            s["adelanto"] = True
+            s["tele"] = True
+            j.x, j.z = s["puerta"]
+            self.sueno = None
+            for _ in range(4000):
+                if self.fase != "jugando" or self.fase_dia() != "noche":
+                    break
+                self.actualizar(1 / 15, False)
+            self.sueno = s
+            if self.fase == "jugando":
+                self.aviso("Amanece. Salgamos a buscar lo que dejó el comerciante.", 5.0, (1.0, 0.9, 0.6))
+        if s["t"] >= 13.0:
+            self.sueno = None
+
     # ------------------------------------------------------------------ análisis de una pista (quiz)
     def iniciar_quiz(self, p):
         if self.quiz or self.fase != "jugando":
@@ -758,14 +821,14 @@ class Partida:
         q = self.quiz
         if not q or q["resultado"] is not None or not (0 <= idx < len(q["opciones"])):
             return
-        q["elegido"], q["resultado"], q["espera"] = idx, idx == q["correcta"], 3.6
+        q["elegido"], q["resultado"], q["espera"] = idx, idx == q["correcta"], (2.6 if idx == q["correcta"] else 2.0)
 
     def _quiz(self, dt):
         q = self.quiz
         if q["resultado"] is None:
             q["t"] -= dt
             if q["t"] <= 0:
-                q["resultado"], q["espera"] = False, 3.6        # se acabó el tiempo
+                q["resultado"], q["espera"] = False, 2.0        # se acabó el tiempo
             return
         q["espera"] -= dt
         if q["espera"] > 0:
@@ -820,7 +883,7 @@ class Partida:
         texto, destino = self._objetivo()
         if self.ronda == 1 and self.recorrido < 8.0 and self.reloj < 40:
             return ("Camina con W A S D hacia la flecha celeste (Shift corre · Espacio salta · ratón mira)", destino)
-        if self.rol == "detective" and self.ronda == 1 and self.desmentidas == 0 and self.reloj < 45                 and not any(q.revelada for q in self.activas()):
+        if self.rol == "detective" and self.ronda == 1 and self.desmentidas == 0 and not any(q.revelada for q in self.activas()):
             return ("Tu meta: desmentir 3 pistas falsas antes de que la aldea se convenza. El comerciante las deja "
                     "de noche en los caminos de entrada: ve hacia la flecha y busca", destino)
         return texto, destino
