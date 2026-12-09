@@ -379,6 +379,52 @@ class Interfaz:
                 self.medio.centrado(r, ANCHO / 2, ALTO / 2 + 20, (1, 1, 1, a))
 
     # ------------------------------------------------------------------ HUD
+    def quiz(self, q):
+        """Análisis de una pista: pregunta con tres opciones (1, 2, 3) y barra de tiempo."""
+        rect(0, 0, ANCHO, ALTO, (0, 0, 0, 0.55))
+        x0, w = ANCHO / 2 - 420, 840
+        rect(x0, 120, w, 440, (0.03, 0.05, 0.09, 0.96))
+        rect(x0, 120, w, 2, (0.5, 0.85, 1.0, 0.9))
+        self.chico.dibujar(f"ANÁLISIS DE LA PISTA: {q['pista'].tipo.upper()}", x0 + 24, 138, (0.55, 0.9, 1, 1))
+        frac = max(0.0, q["t"] / q["tmax"])
+        rect(x0 + 24, 172, w - 48, 5, (1, 1, 1, 0.12))
+        rect(x0 + 24, 172, (w - 48) * frac, 5, (1, 0.5, 0.4, 1) if frac < 0.3 else (0.5, 0.85, 1, 1))
+        y = 196
+        for linea in self._partir(q["pregunta"], 62):
+            self.medio.dibujar(linea, x0 + 24, y, (1, 1, 1, 1))
+            y += 32
+        y += 14
+        for n, op in enumerate(q["opciones"]):
+            col = (1, 1, 1, 0.9)
+            if q["resultado"] is not None:
+                if n == q["correcta"]:
+                    col = (0.5, 1, 0.6, 1)
+                elif n == q["elegido"]:
+                    col = (1, 0.5, 0.45, 1)
+                else:
+                    col = (1, 1, 1, 0.35)
+            rect(x0 + 24, y, w - 48, 52, (1, 1, 1, 0.06))
+            self.chico.dibujar(f"{n + 1}", x0 + 40, y + 14, (0.55, 0.9, 1, 1))
+            self.chico.dibujar(op, x0 + 80, y + 14, col)
+            y += 62
+        if q["resultado"] is not None:
+            msg = "¡Correcto! Pista desmentida." if q["resultado"] else                 ("Se acabó el tiempo." if q["elegido"] is None else "Incorrecto.")
+            self.chico.dibujar(msg + "  " + q["explica"], x0 + 24, y + 6,
+                               (0.5, 1, 0.6, 1) if q["resultado"] else (1, 0.6, 0.5, 1))
+        else:
+            self.chico.dibujar("Pulsa 1, 2 o 3", x0 + 24, y + 6, (1, 1, 1, 0.5))
+
+    @staticmethod
+    def _partir(texto, n):
+        lineas, act = [], ""
+        for pal in texto.split():
+            if len(act) + len(pal) + 1 > n:
+                lineas.append(act)
+                act = pal
+            else:
+                act = (act + " " + pal).strip()
+        return lineas + [act]
+
     def lluvia(self, k, t):
         """Líneas de lluvia sobre toda la pantalla (k = intensidad 0..1)."""
         glDisable(GL_TEXTURE_2D)
@@ -405,10 +451,12 @@ class Interfaz:
         j = partida.jugador
         mer = partida.rol == "comerciante"
         # panel superior izquierdo, compacto
-        panel(12, 10, 292, 98 if mer else 72, (1, 0.85, 0.4) if mer else (0.5, 0.85, 1.0))
+        panel(12, 10, 292, 98 if mer else 90, (1, 0.85, 0.4) if mer else (0.5, 0.85, 1.0))
         rol = "COMERCIANTE" if mer else "DETECTIVE"
         self.chico.dibujar(f"{rol}", 22, 16, (1, 0.9, 0.55, 1) if mer else (0.55, 0.9, 1, 1))
         self.chico.dibujar(f"Noche {partida.ronda}/{reglas.RONDAS}", 214, 17, (1, 1, 1, 0.8))
+        if not mer:
+            self.chico.dibujar("Credibilidad " + "● " * partida.credibilidad + "○ " * (3 - partida.credibilidad), 22, 68, (1, 0.9, 0.7, 1))
         if mer:
             barra(48, 56, 244, 4, partida.dinero / reglas.DEUDA, (1.0, 0.8, 0.2), (1, 1, 1, 0.12))
             self.chico.dibujar(f"${partida.dinero} / ${reglas.DEUDA}", 48, 34, (1, 1, 1, 0.95))
@@ -501,7 +549,7 @@ class Interfaz:
         else:
             p = partida.pista_cercana()
             if p:
-                return "E", f"mantén para analizar la pista ({p.tipo})", (p.x, partida.jugador.y + 1.0, p.z)
+                return "E", f"pulsa para analizar la pista ({p.tipo})", (p.x, partida.jugador.y + 1.0, p.z)
             a = partida.cliente_cercano()
             if a:
                 return "E", f"interrogar a {a.nombre}", (a.x, a.y + a.hs + 2.1 * a.escala, a.z)

@@ -33,11 +33,11 @@ DEUDA = 280
 # lo rápido que actúa la IA rival y lo paciente que hay que ser al analizar una pista.
 DIFICULTADES = {
     "facil":   dict(nombre="Fácil",   troncos=9, barro=5, huesos=5, precio=1.25, ia_analisis=9.0, ia_espera=1.35,
-                    ia_pistas=(7.0, 12.0), analisis=6.0),
+                    ia_pistas=(7.0, 12.0), analisis=6.0, quiz_t=22.0),
     "normal":  dict(nombre="Normal",  troncos=7, barro=4, huesos=4, precio=1.0, ia_analisis=7.0, ia_espera=1.0,
-                    ia_pistas=(5.0, 9.0), analisis=8.0),
+                    ia_pistas=(5.0, 9.0), analisis=8.0, quiz_t=16.0),
     "dificil": dict(nombre="Difícil", troncos=5, barro=3, huesos=3, precio=0.85, ia_analisis=5.5, ia_espera=0.75,
-                    ia_pistas=(3.5, 6.0), analisis=10.0),
+                    ia_pistas=(3.5, 6.0), analisis=10.0, quiz_t=11.0),
 }
 
 
@@ -59,6 +59,7 @@ class Pista:
         self.falsa = False          # desmentida por el detective
         self.progreso = 0.0         # análisis del detective (0..1)
         self.edad = 0.0
+        self.bloqueada = 0.0        # el análisis falló: no se puede volver a intentar hasta este momento
         self.revelada = False       # (detective) ya fue descubierta en el mapa
 
 
@@ -191,6 +192,8 @@ class Partida:
         # un suceso inesperado por partida: tormenta (borra una pista) o duda (un aldeano deja de creer)
         self.evento = dict(tipo=self.rng.choice(EVENTOS), ronda=self.rng.choice((2, 3)), f=self.rng.uniform(0.32, 0.5), hecho=False)
         self.tormenta_t = 0.0
+        self.credibilidad = 3               # detective: errores que puede cometer antes de perder
+        self.quiz = None                    # análisis de una pista en curso (ver iniciar_quiz)
         self.tutorial = {}                  # avisos de ayuda que ya se mostraron
         self.chismes = {}                   # id aldeano -> cuándo le contaste un chisme
         self.recorrido = 0.0                # metros caminados (para el tutorial)
@@ -341,6 +344,10 @@ class Partida:
         if self.fase != "jugando":
             return
         if self.rol == "detective":
+            p = self.pista_cercana()
+            if p is not None:
+                self.iniciar_quiz(p)
+                return
             a = self.cliente_cercano()
             if a:
                 self.interrogar(a)
@@ -481,6 +488,9 @@ class Partida:
             self.tiempo_final += dt
             for a in self.aldeanos:
                 a.pensar(dt, self.mundo)
+            return
+        if self.quiz:
+            self._quiz(dt)
             return
         self.t += dt
         self.reloj += dt
@@ -712,29 +722,67 @@ class Partida:
                 a.decir("dame_amuleto", 2.5)
 
     def _desmentir(self, dt, manteniendo_e):
+        """Detective (jugador): al acercarse a una pista la descubre; para desmentirla hay que pulsar E y responder el análisis."""
         for q in self.activas():
             if not q.revelada and (q.x - self.jugador.x) ** 2 + (q.z - self.jugador.z) ** 2 < 36:
                 q.revelada = True
-                self._protagonista("detective_encuentra")
-                self.aviso(f"¡Encontraste una pista sospechosa: {q.tipo}! Mantén E junto a ella para analizarla", 5.0, (0.6, 1, 0.8))
+                self.aviso(f"¡Encontraste una pista sospechosa: {q.tipo}! Pulsa E junto a ella para analizarla", 5.0, (0.6, 1, 0.8))
                 if self.desmentidas == 0 and not self.tutorial.get("revelada"):
                     self.tutorial["revelada"] = True
-                    self.aviso("Analizarla tarda unos segundos: no te alejes mientras la barra se llena.", 5.0, (0.8, 0.95, 1))
-        """Detective (jugador): mantén E junto a una pista para analizarla y desmentirla."""
-        p = self.pista_cercana()
-        if p is not None and not p.revelada:
-            p.revelada = True
-        if p is not None and manteniendo_e:
-            if self.analizando is not p:
-                self.analizando = p
-            p.progreso += dt / dif()["analisis"]
-            if p.progreso >= 1.0:
-                self._desmentida(p, "tú")
-                self.analizando = None
+                    self.aviso("El análisis es una pregunta: si te equivocas pierdes credibilidad (3 errores y se acabó).", 6.0, (0.8, 0.95, 1))
+
+    # ------------------------------------------------------------------ análisis de una pista (quiz)
+    def iniciar_quiz(self, p):
+        if self.quiz or self.fase != "jugando":
+            return
+        if self.reloj < p.bloqueada:
+            self.aviso(f"Tu último análisis falló: espera {int(p.bloqueada - self.reloj) + 1} s para intentarlo otra vez.", 3.0, (1, 0.7, 0.6))
+            return
+        banco = guion.PREGUNTAS[p.tipo]
+        usadas = self.tutorial.setdefault("preguntas", set())
+        libres = [i for i in range(len(banco)) if (p.tipo, i) not in usadas]
+        if not libres:
+            usadas.difference_update({(p.tipo, i) for i in range(len(banco))})
+            libres = list(range(len(banco)))
+        i = self.rng.choice(libres)
+        usadas.add((p.tipo, i))
+        texto, opciones, ok, explica = banco[i]
+        orden = list(range(len(opciones)))
+        self.rng.shuffle(orden)
+        t = dif()["quiz_t"]
+        self.quiz = dict(pista=p, pregunta=texto, opciones=[opciones[k] for k in orden], correcta=orden.index(ok),
+                         t=t, tmax=t, elegido=None, resultado=None, espera=0.0, explica=explica)
+        self.analizando = None
+
+    def responder(self, idx):
+        q = self.quiz
+        if not q or q["resultado"] is not None or not (0 <= idx < len(q["opciones"])):
+            return
+        q["elegido"], q["resultado"], q["espera"] = idx, idx == q["correcta"], 3.6
+
+    def _quiz(self, dt):
+        q = self.quiz
+        if q["resultado"] is None:
+            q["t"] -= dt
+            if q["t"] <= 0:
+                q["resultado"], q["espera"] = False, 3.6        # se acabó el tiempo
+            return
+        q["espera"] -= dt
+        if q["espera"] > 0:
+            return
+        p = q["pista"]
+        self.quiz = None
+        if q["resultado"]:
+            audio.efecto("desmentida")
+            self._desmentida(p, "tú")
         else:
-            if self.analizando is not None:
-                self.analizando.progreso = max(0.0, self.analizando.progreso - dt * 0.8)
-            self.analizando = None
+            self.credibilidad -= 1
+            p.bloqueada = self.reloj + 25.0
+            if self.credibilidad <= 0:
+                self.terminar("perdio", "credibilidad")
+            else:
+                self.aviso(f"Análisis incorrecto. Te queda{'n' if self.credibilidad > 1 else ''} {self.credibilidad} "
+                           f"{'puntos' if self.credibilidad > 1 else 'punto'} de credibilidad.", 5.0, (1.0, 0.65, 0.55))
 
     def _desmentida(self, p, quien):
         if p.falsa:
@@ -831,7 +879,7 @@ class Partida:
         reveladas = [q for q in self.activas() if q.revelada]
         if reveladas:
             q = min(reveladas, key=dist)
-            return (f"Ve a la pista de {q.tipo} y mantén E para desmentirla", (q.x, q.z))
+            return (f"Ve a la pista de {q.tipo} y pulsa E para analizarla (responde bien para desmentirla)", (q.x, q.z))
         if fase in ("noche", "manana"):
             return ("El comerciante deja pistas de noche. Recorre los caminos de entrada y búscalas", self.entrada_cercana())
         sin = [a for a in ald if not a.interrogado]

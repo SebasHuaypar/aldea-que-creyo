@@ -135,3 +135,7 @@ Hay que escribir: intro del comerciante, intro del detective, un texto breve por
 - Pulir la escena final y los modelos si hay tiempo.
 - Grabar el video del gameplay y subir el repo a GitHub (entregar enlaces).
 - Presentación: 8 min por equipo; juega un compañero que no sea del equipo, así que la introducción en pantalla debe explicarlo todo.
+
+
+## Análisis de pistas (detective)
+Al llegar a una pista se pulsa **E** y aparece un mini quiz de 3 opciones (teclas **1/2/3**) con tiempo límite según la dificultad. Acertar la desmiente; fallar (o agotar el tiempo) cuesta 1 de 3 puntos de **credibilidad** y bloquea esa pista 25 s. Sin credibilidad el detective pierde. Las preguntas viven en `aldea/guion.py` (`PREGUNTAS`, 4 por tipo de pista) para que Darcy pueda añadir más.

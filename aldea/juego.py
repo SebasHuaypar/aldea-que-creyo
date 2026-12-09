@@ -356,6 +356,14 @@ class Juego:
                 p.aviso(f"Volumen de {nombre}: {round(v * 100)} %   (F7 música · F8 efectos · F9 voces)",
                         2.5, (0.85, 0.95, 1.0))
             return
+        if p and p.quiz and not self.pausa:
+            if k in (pygame.K_1, pygame.K_KP1):
+                p.responder(0)
+            elif k in (pygame.K_2, pygame.K_KP2):
+                p.responder(1)
+            elif k in (pygame.K_3, pygame.K_KP3):
+                p.responder(2)
+            return
         if self.creditos:                      # cualquier tecla cierra los créditos
             self.creditos = False
             return
@@ -789,6 +797,8 @@ class Juego:
                 ui.hud(p, self.camaras, self.fps)
                 ui.transicion(p)
                 ui.subtitulos(p)
+                if p.quiz:
+                    ui.quiz(p.quiz)
                 if self.pausa:
                     ui.pausa(self.tiempo)
             else:
@@ -874,6 +884,12 @@ class Juego:
                     dx, dz = q.x - j.x, q.z - j.z
                     d = math.hypot(dx, dz) or 1
                     j.mover(dx / d * (d > 1.2), dz / d * (d > 1.2), dt, self.mundo)
+                    if p.quiz:
+                        if p.quiz['resultado'] is None:
+                            c = p.quiz['correcta']
+                            p.responder(c if random.random() < 0.7 else (c + 1) % 3)
+                    elif d < 2.5:
+                        p.interactuar()
             p.actualizar(dt, True)
         print(f"BOT {rol}: {p.fase} - {p.razon}  (t={pasos * dt:.0f}s, ronda {p.ronda}, dinero {p.dinero}, "
               f"desmentidas {p.desmentidas}, convencidos {p.n_convencidos()}, fab {p.fabricadas}, vend {p.vendidas}, inv {p.inv})")

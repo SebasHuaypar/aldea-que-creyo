@@ -27,7 +27,7 @@ INTRO = {
         ("", None),
         ("MAÑANA   Recorre los caminos de entrada y busca pistas sospechosas.", (1, 0.9, 0.5, 1)),
         ("TARDE    Los aldeanos vuelven del trabajo: interrógalos (E) y te dirán qué vieron.", (1, 0.65, 0.35, 1)),
-        ("NOCHE    Ve a cada pista marcada y mantén E para analizarla y desmentirla.", (0.65, 0.75, 1, 1)),
+        ("NOCHE    Ve a cada pista marcada y pulsa E: responde bien el análisis para desmentirla.", (0.65, 0.75, 1, 1)),
     ],
 }
 # Lo que dice el narrador en la introducción (los números van en palabras para que la voz los lea bien).
@@ -107,8 +107,9 @@ RAZONES = {
     "tiempo": "Llegó la noche final sin cumplir el objetivo.",
     "desmentidas": "El detective desmintió tres de tus pistas. Ya nadie te compra.",
     "caso_resuelto": "Desenmascaraste las tres pistas falsas antes de la noche final.",
+    "credibilidad": "Te equivocaste demasiadas veces: el pueblo ya no te escucha.",
 }
-RAZONES_EN_PANTALLA = ("tiempo", "desmentidas", "caso_resuelto")   # las que se leen en algún final
+RAZONES_EN_PANTALLA = ("tiempo", "desmentidas", "caso_resuelto", "credibilidad")   # las que se leen en algún final
 
 # ---------------------------------------------------------------- aldeanos
 # clave: (texto de la burbuja, cuándo lo dice). Voz: aldeanos/<hombre|mujer>_<clave>
@@ -159,4 +160,52 @@ PERSONAJES = {
     "detective_encuentra": ("Interesante... esto lo hizo una mano, no una garra.",
                             "el detective encuentra una pista sospechosa"),
     "detective_desmiente": ("Falso. Como lo sospechaba.", "el detective desmiente una pista"),
+}
+
+
+# ---------------------------------------------------------------- análisis de pistas (el detective responde un quiz)
+# tipo de pista: lista de (pregunta, [3 opciones], índice de la correcta, explicación). Las opciones se barajan.
+PREGUNTAS = {
+    "huella": [
+        ("Las cuatro marcas de garra están a la misma distancia exacta y el talón no se hunde más que los dedos. ¿Qué indica?",
+         ["Una criatura enorme y muy pesada", "Un sello o molde hecho a mano", "Un animal que camina de puntillas"], 1,
+         "Un animal real se hunde más en el talón y nunca repite las distancias con esa exactitud."),
+        ("Junto a la huella hay una marca redonda de madera, como la de un mango. ¿Qué concluyes?",
+         ["La Bestia usa herramientas", "Es el rastro de un carro", "Alguien clavó un sello de madera"], 2,
+         "La marca del mango delata el sello: alguien lo apoyó con las manos."),
+        ("La huella aparece sola en medio del camino: no hay otras antes ni después. ¿Qué indica?",
+         ["Fue colocada ahí, no es un rastro", "La Bestia saltó desde lejos", "El resto lo borró la lluvia"], 0,
+         "Una criatura que camina deja un rastro continuo. Una huella aislada fue puesta a propósito."),
+        ("El barro de la huella es rojizo, pero la tierra de este camino es oscura. ¿Qué te dice?",
+         ["La Bestia viene de muy lejos", "Trajeron barro de otro lugar para hacerla", "La lluvia cambió el color"], 1,
+         "El barro no es de aquí: alguien lo acarreó para fabricar la huella."),
+    ],
+    "aullido": [
+        ("Todos oyen el aullido desde el mismo punto y a la misma hora cada noche. ¿Qué indica?",
+         ["Una bestia con horario fijo", "Alguien lo hace desde un lugar fijo", "El eco del bosque"], 1,
+         "Un animal salvaje se mueve y no tiene horario; una persona sí puede repetirlo siempre igual."),
+        ("El aullido suena idéntico cada vez, sin cambiar de tono ni de duración. ¿Qué te dice?",
+         ["Alguien lo imita siempre igual", "Es un animal muy disciplinado", "El viento lo repite"], 0,
+         "Ningún animal aúlla dos veces exactamente igual, pero una persona puede imitar el mismo sonido."),
+        ("Los perros de la aldea no se asustan con el aullido. ¿Qué concluyes?",
+         ["Están entrenados para no ladrar", "Saben que no es un animal de verdad", "Son sordos"], 1,
+         "Los perros reconocen a los animales por el olor y el sonido. Si no reaccionan, saben que es un engaño."),
+        ("El sonido parece venir del pozo seco, donde la voz rebota y suena más grande. ¿Qué indica?",
+         ["La Bestia vive en el pozo", "Alguien aúlla dentro del pozo para que suene enorme", "El pozo llega al bosque"], 1,
+         "El pozo hace de altavoz: alguien aúlla ahí dentro para que suene más grande de lo que es."),
+    ],
+    "destrozo": [
+        ("La valla se rompió desde adentro: las astillas caen hacia el bosque. ¿Qué indica?",
+         ["La Bestia escapó de la aldea", "El viento la empujó", "Alguien de la aldea la rompió"], 2,
+         "Si algo entrara del bosque, las astillas caerían hacia la aldea. Aquí pasó al revés."),
+        ("El corte de la madera es limpio y recto, sin marcas de dientes ni de garras. ¿Qué te dice?",
+         ["Garras muy afiladas", "Se usó un hacha o una sierra", "La madera ya estaba vieja"], 1,
+         "Las garras desgarran; un corte recto es de una herramienta."),
+        ("El destrozo no tocó ni la comida ni el ganado, solo la valla. ¿Qué indica?",
+         ["Solo se buscaba que alguien lo viera", "La Bestia no tenía hambre", "La Bestia es vegetariana"], 0,
+         "Una bestia de verdad buscaría comida; esto solo sirve para asustar."),
+        ("Hay aserrín fresco en el suelo y una sierra faltando en el aserradero. ¿Qué concluyes?",
+         ["Un árbol cayó cerca", "La Bestia mordió la valla", "Alguien usó la sierra para fingir el destrozo"], 2,
+         "El aserrín fresco y la sierra que falta señalan a una persona con herramientas."),
+    ],
 }
