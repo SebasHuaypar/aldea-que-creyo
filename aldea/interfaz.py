@@ -547,7 +547,7 @@ class Interfaz:
                             ANCHO / 2, ALTO - 96, (1, 0.95, 0.7, 0.95))
         self.chico.centrado(f"Volumen   F7 música {pct(A.vol_musica)}   ·   F8 efectos {pct(A.vol_efectos)}   ·   "
                             f"F9 voces {pct(A.vol_voces)}", ANCHO / 2, ALTO - 72, (0.75, 0.95, 1, 0.95))
-        self.chico.centrado("F11 y F6 reinician el juego para aplicarse.   Q o Esc: salir",
+        self.chico.centrado("C créditos   ·   F11 y F6 reinician el juego para aplicarse   ·   Q o Esc: salir",
                             ANCHO / 2, ALTO - 44, (0.7, 0.7, 0.7, 1))
         return sobre
 
@@ -567,6 +567,47 @@ class Interfaz:
             y += 32
         self.chico.centrado("Esc  seguir jugando        M  menú principal        Q  salir del juego", ANCHO / 2, 565,
                             (1, 1, 1, 0.55 + 0.35 * math.sin(t * 3)))
+
+    def resumen(self, partida, a=1.0):
+        """Estadísticas de la partida, debajo del título del final."""
+        mm, ss = divmod(int(partida.jugado), 60)
+        if partida.rol == "comerciante":
+            filas = [("Dinero", f"${partida.dinero} / ${reglas.DEUDA}"), ("Amuletos vendidos", str(partida.vendidas)),
+                     ("Pistas colocadas", str(partida.fabricadas)), ("Pistas desmentidas", f"{partida.desmentidas} / 3"),
+                     ("Aldeanos convencidos", f"{partida.n_convencidos()} / {len(partida.aldeanos)}"),
+                     ("Tiempo", f"{mm}:{ss:02d}")]
+        else:
+            filas = [("Pistas desmentidas", f"{partida.desmentidas} / 3"),
+                     ("Aldeanos interrogados", str(sum(1 for q in partida.aldeanos if q.interrogado))),
+                     ("Aldeanos convencidos", f"{partida.n_convencidos()} / {len(partida.aldeanos)}"),
+                     ("Pistas del comerciante", str(len(partida.pistas))), ("Tiempo", f"{mm}:{ss:02d}")]
+        x0, y0 = ANCHO / 2 - 230, ALTO * 0.40 + 150
+        rect(x0 - 20, y0 - 14, 480, 38 + 28 * len(filas), (0, 0, 0, 0.35 * a))
+        self.chico.centrado("RESUMEN DE LA PARTIDA", ANCHO / 2, y0, (1, 0.85, 0.5, a))
+        for n, (k, v) in enumerate(filas):
+            y = y0 + 34 + n * 28
+            self.chico.dibujar(k, x0, y, (0.85, 0.88, 0.95, a))
+            self.chico.dibujar(v, x0 + 440 - self.chico.ancho(v), y, (1, 1, 1, a))
+
+    def creditos(self, t):
+        rect(0, 0, ANCHO, ALTO, (0.02, 0.02, 0.04, 0.985))
+        self.grande.centrado("La Aldea Que Creyó", ANCHO / 2, 70, (1, 0.9, 0.6, 1))
+        self.medio.centrado("El precio de una mentira", ANCHO / 2, 140, (1, 1, 1, 0.9))
+        rect(ANCHO / 2 - 40, 190, 80, 1, (1, 0.85, 0.5, 0.7))
+        filas = [("Equipo", "Sebastián Huaypar  ·  Darcy Ortega"),
+                 ("Curso", "Computación Gráfica"),
+                 ("Motor", "Python · PyGame · PyOpenGL (OpenGL clásico, sin shaders)"),
+                 ("Modelado 3D", "Blender, controlado con scripts de Python"),
+                 ("Texturas", "Pixel art generado por código"),
+                 ("Intros y finales", "Animados por código en Python/OpenGL, sin video"),
+                 ("Música", "Suno"), ("Voces", "ElevenLabs"), ("Guion", "Escrito por el equipo")]
+        y = 235
+        for k, v in filas:
+            self.chico.dibujar(k, ANCHO / 2 - 260, y, (1, 0.85, 0.5, 1))
+            self.chico.dibujar(v, ANCHO / 2 - 90, y, (0.9, 0.92, 0.97, 1))
+            y += 34
+        self.chico.centrado("Pulsa cualquier tecla para volver", ANCHO / 2, ALTO - 70,
+                            (1, 1, 1, 0.5 + 0.4 * math.sin(t * 3)))
 
     # ------------------------------------------------------------------ finales
     def final(self, partida):

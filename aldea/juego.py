@@ -105,6 +105,7 @@ class Juego:
         self.tarjeta = None
         self.pausa = False
         self._reiniciar_pendiente = False
+        self.creditos = False
         self._paso = 0              # para sonar un paso cada vez que el pie toca el suelo
         self._en_aire = False
         self._final_i = 0           # líneas del final ya narradas
@@ -352,6 +353,12 @@ class Juego:
                 nombre = {'musica': 'música', 'efectos': 'efectos', 'voces': 'voces'}[cual]
                 p.aviso(f"Volumen de {nombre}: {round(v * 100)} %   (F7 música · F8 efectos · F9 voces)",
                         2.5, (0.85, 0.95, 1.0))
+            return
+        if self.creditos:                      # cualquier tecla cierra los créditos
+            self.creditos = False
+            return
+        if k == pygame.K_c and (self.estado == 'menu' or (p and p.fase != 'jugando' and not p.intro)):
+            self.creditos = True
             return
         if k == pygame.K_q and (self.estado == 'menu' or (p and p.fase != 'jugando')):
             self.corriendo = False
@@ -742,6 +749,8 @@ class Juego:
                     ui.pausa(self.tiempo)
             else:
                 ui.final(p)
+        if self.creditos:
+            ui.creditos(self.tiempo)
         ui.fin()
 
     def _guardar_captura(self, ruta):

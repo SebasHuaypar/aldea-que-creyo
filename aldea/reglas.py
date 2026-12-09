@@ -183,6 +183,8 @@ class Partida:
         self.fase = "jugando"               # jugando | gano | perdio
         self.intro = False                  # (ya no hay pantalla de presentación: la historia va de subtítulos)
         self.narracion_saltada = False
+        self.jugado = 0.0                   # segundos de partida (para el resumen final)
+        self.tutorial = {}                  # avisos de ayuda que ya se mostraron
         self.chismes = {}                   # id aldeano -> cuándo le contaste un chisme
         self.recorrido = 0.0                # metros caminados (para el tutorial)
         self._ult = None
@@ -472,6 +474,7 @@ class Partida:
             return
         self.t += dt
         self.reloj += dt
+        self.jugado += dt
         if self._ult is not None:
             self.recorrido += math.hypot(self.jugador.x - self._ult[0], self.jugador.z - self._ult[1])
         self._ult = (self.jugador.x, self.jugador.z)
@@ -665,7 +668,10 @@ class Partida:
             if not q.revelada and (q.x - self.jugador.x) ** 2 + (q.z - self.jugador.z) ** 2 < 36:
                 q.revelada = True
                 self._protagonista("detective_encuentra")
-                self.aviso(f"¡Encontraste una pista sospechosa: {q.tipo}!", 3.5, (0.6, 1, 0.8))
+                self.aviso(f"¡Encontraste una pista sospechosa: {q.tipo}! Mantén E junto a ella para analizarla", 5.0, (0.6, 1, 0.8))
+                if self.desmentidas == 0 and not self.tutorial.get("revelada"):
+                    self.tutorial["revelada"] = True
+                    self.aviso("Analizarla tarda unos segundos: no te alejes mientras la barra se llena.", 5.0, (0.8, 0.95, 1))
         """Detective (jugador): mantén E junto a una pista para analizarla y desmentirla."""
         p = self.pista_cercana()
         if p is not None and not p.revelada:
@@ -697,6 +703,9 @@ class Partida:
             if p.id in a.vistas_ids:
                 self._revisar(a)
         self.aviso(f"¡Pista falsa descubierta por {quien}! ({self.desmentidas}/3)", 4.0, (0.5, 1.0, 0.6))
+        if self.rol == "detective" and self.desmentidas == 1 and not self.tutorial.get("interrogar"):
+            self.tutorial["interrogar"] = True
+            self.aviso("Bien. Para encontrar más: interroga a los aldeanos (E) al volver del trabajo; te dicen qué vieron.", 6.0, (0.8, 0.95, 1))
         if self.desmentidas >= 3:
             if self.rol == "detective":
                 self.terminar("gano", "caso_resuelto")
@@ -715,6 +724,9 @@ class Partida:
         texto, destino = self._objetivo()
         if self.ronda == 1 and self.recorrido < 8.0 and self.reloj < 40:
             return ("Camina con W A S D hacia la flecha celeste (Shift corre · Espacio salta · ratón mira)", destino)
+        if self.rol == "detective" and self.ronda == 1 and self.desmentidas == 0 and self.reloj < 45                 and not any(q.revelada for q in self.activas()):
+            return ("Tu meta: desmentir 3 pistas falsas antes de que la aldea se convenza. El comerciante las deja "
+                    "de noche en los caminos de entrada: ve hacia la flecha y busca", destino)
         return texto, destino
 
     def _objetivo(self):

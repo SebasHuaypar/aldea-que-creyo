@@ -199,8 +199,9 @@ class Final(Intro):
             rect(ANCHO / 2 - 60, y + 52, 120, 1, (*self.color_titulo[:3], 0.7 * a))
         b = _suave((t - (self.fin_video + 0.5)) / 0.6)
         if b > 0:
-            self._texto(self.opciones, "R   jugar con el otro rol          Enter   menú          Q   salir",
+            self._texto(self.opciones, "R   jugar con el otro rol      Enter   menú      C   créditos      Q   salir",
                         ANCHO / 2, ALTO * 0.40 + 82, (1, 1, 1, 0.8 * b))
+            ui.resumen(self.partida, _suave((t - (self.fin_video + 1.0)) / 0.8))
 
     @staticmethod
     def _texto(fuente, texto, cx, y, color):
