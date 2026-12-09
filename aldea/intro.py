@@ -151,6 +151,7 @@ class Intro:
         fuente = pygame.font.SysFont("helveticaneue,helvetica,arial", 30)
         fuente.set_italic(True)               # voz en off: en cursiva, como en el cine
         self.subs = Texto(fuente)
+        self.subs_recta = Texto(pygame.font.SysFont("helveticaneue,helvetica,arial", 30))   # diálogo en pantalla
         self.chico = Texto(pygame.font.SysFont("helveticaneue,helvetica,arial", 15))
         # el puesto vacío del comerciante (adelante = hacia la calle)
         yo = next(m for m in mundo.mercaderes if m["jugador"])
@@ -187,6 +188,10 @@ class Intro:
 
     def escena_3d(self, tiempo):
         pass
+
+    def luces_extra(self):
+        """Llamas que no son del mapa (antorchas en la mano, por ejemplo): también iluminan la escena."""
+        return []
 
     # ------------------------------------------------------------------ tiempo
     def T(self, segundo):
@@ -393,12 +398,13 @@ class Intro:
             glEnd()
         noche = luces._mezcla(luces.ANTORCHA_INTENSIDAD, h)
         if noche > 0.02:                          # halo cálido de cada antorcha, con su parpadeo
-            for i, (x, y, z) in enumerate(self.mundo.antorchas):
+            for i, (x, y, z) in enumerate(list(self.mundo.antorchas) + self.luces_extra()):
                 if (x - ojo[0]) ** 2 + (z - ojo[2]) ** 2 > 60 * 60:
                     continue
                 p = 0.85 + 0.15 * math.sin(tiempo * 11 + i * 1.7) * math.sin(tiempo * 4.3 + i)
-                self._halo((x, y, z), 1.9 * p, (1.0, 0.52, 0.18), 0.2 * noche, der, arr)
-                self._halo((x, y, z), 0.5 * p, (1.0, 0.82, 0.5), 0.45 * noche, der, arr)
+                cerca = _clamp((math.dist((x, y, z), ojo) - 1.5) / 5.0)     # pegada a la cámara no encandila
+                self._halo((x, y, z), 1.9 * p, (1.0, 0.52, 0.18), 0.2 * noche * cerca, der, arr)
+                self._halo((x, y, z), 0.5 * p, (1.0, 0.82, 0.5), 0.45 * noche * cerca, der, arr)
         luciernagas = _clamp((h - 0.7) / 0.2)
         if luciernagas > 0:                       # luciérnagas sobre el pasto, de noche
             _, mira, _ = self.camara()
@@ -581,9 +587,9 @@ class Intro:
         glEnd()
         glDisable(GL_TEXTURE_2D)
 
-    def _texto_sub(self, texto, cx, y, alfa):
+    def _texto_sub(self, texto, cx, y, alfa, recta=False):
         """Una línea de subtítulo: blanca, con un borde fino oscuro y una sombra suave."""
-        tex, w, h = self.subs._textura(texto)
+        tex, w, h = (self.subs_recta if recta else self.subs)._textura(texto)
         x = round(cx - w / 2)
         glEnable(GL_TEXTURE_2D)
         glBindTexture(GL_TEXTURE_2D, tex)
@@ -614,8 +620,9 @@ class Intro:
             if a0 <= t < a1:
                 alfa = min(_clamp((t - a0) / 0.12), _clamp((a1 - t) / 0.15))
                 y = ALTO - 78 - (len(lineas) - 1) * 40
+                recta = lineas[0].startswith("«")       # «...»: lo dice un personaje en pantalla
                 for linea in lineas:
-                    self._texto_sub(linea, ANCHO / 2, y, alfa)
+                    self._texto_sub(linea.strip("«»"), ANCHO / 2, y, alfa, recta)
                     y += 40
                 return
 
@@ -627,10 +634,14 @@ class Intro:
         self._vineta()
         self._subtitulos()
         self.chico.dibujar("Enter: saltar", ANCHO - 112, 18, (1, 1, 1, 0.35), sombra=False)
-        # abre y cierra a negro, como una película
+        # abre desde negro, como una película
         if t < 0.6:
             rect(0, 0, ANCHO, ALTO, (0, 0, 0, 1 - _suave(t / 0.6)))
-        fin = _clamp((t - (self.duracion - 0.55)) / 0.55)
+        self._cierre_2d(ui)
+
+    def _cierre_2d(self, ui):
+        """Cómo termina la imagen: a negro (las intros siguen con la pantalla de "Noche 1")."""
+        fin = _clamp((self.t - (self.duracion - 0.55)) / 0.55)
         if fin > 0:
             rect(0, 0, ANCHO, ALTO, (0, 0, 0, _suave(fin)))
 

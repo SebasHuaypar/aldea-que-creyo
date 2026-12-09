@@ -20,6 +20,7 @@ from .ajustes import A, CALIDADES, RESOLUCIONES
 from .camaras import Camaras, PRIMERA, SEGUNDA, TERCERA
 from .config import ANCHO, ALTO, FPS, VELOCIDAD_HORA
 from .interfaz import Interfaz
+from .finales import FINALES as FINALES_CINE
 from .intro import INTROS
 from .luces import Ambiente
 from .mundo import Mundo, altura
@@ -45,6 +46,7 @@ LOOK_COMERCIANTE = dict(ropa=(0.88, 0.5, 0.16), pantalon=(0.20, 0.22, 0.38), pel
                         tela=(0.5, 0.2, 0.2), accesorios=["acc_copa"])
 LOOK_DETECTIVE = dict(ropa=(0.35, 0.40, 0.55), pantalon=(0.25, 0.25, 0.30), pelo=(0.08, 0.07, 0.07),
                       tela=(0.45, 0.33, 0.22), accesorios=["acc_gorra", "acc_abrigo", "acc_lupa"])
+LOOKS = {'comerciante': LOOK_COMERCIANTE, 'detective': LOOK_DETECTIVE}
 NOMBRES = ["Tomás", "Pipo", "Bruno", "Marta", "Rosa", "Caleb", "Lucía", "Nando", "Elena", "Julián", "Sofía",
            "Mateo", "Inés", "Pedro", "Clara", "Hugo"]
 PERSONALIDADES_ORDEN = ["miedoso", "bromista", "valiente", "chismoso", "normal"] * 2
@@ -108,6 +110,7 @@ class Juego:
         self._final_i = 0           # líneas del final ya narradas
         self._final_ef = 0          # efectos del final ya sonados
         self.intro = None           # animación de la introducción de cada rol
+        self.final = None           # animación del final de la partida
         self._preparar_vendedores()
         rol = args.get('rol')
         if rol or self.captura and args.get('camara'):
@@ -123,6 +126,11 @@ class Juego:
                                   {1: 'deuda_pagada', 2: 'tiempo', 3: 'caso_resuelto', 4: 'tiempo'}[int(args['final'])])
             self.partida.tiempo_final = args.get('tfinal', 12.0)
             self.estado = 'jugando'
+            self.intro, self.partida.intro = None, False
+            audio.callar_narrador(0)
+            self._iniciar_final()
+            if self.final:
+                self.final.adelantar(self.partida.tiempo_final)
 
     # ------------------------------------------------------------------ partida
     def _preparar_vendedores(self):
@@ -161,8 +169,7 @@ class Juego:
             self.partida.intro = False
         self.intro = None
         if not (self.captura or self.args.get('bot')) or 'intro' in self.args:
-            self.intro = INTROS[rol](self.mundo, self.vendedores, aldeanos,
-                                     {'comerciante': LOOK_COMERCIANTE, 'detective': LOOK_DETECTIVE}, self.tex)
+            self.intro = INTROS[rol](self.mundo, self.vendedores, aldeanos, LOOKS, self.tex)
             self.partida.intro = True
             self.partida.narracion_saltada = True      # la historia la cuenta la animación
             if 'intro' in self.args:
@@ -172,12 +179,23 @@ class Juego:
         self.camaras.modo = TERCERA
         self.camaras.orbital.objetivo[:] = [jugador.x, jugador.y + 1.2, jugador.z]
         self.estado = 'jugando'
+        self.final = None
         self.pausa = False
         self.bestia_t = 0.0
         self._final_i = self._final_ef = 0
         if not (self.captura or self.args.get('bot')):
             audio.narrar(f"intro_{rol}")
         self._capturar_raton()
+
+    def _iniciar_final(self):
+        """Empieza la animación del final que corresponde (no en las pruebas automáticas)."""
+        p = self.partida
+        if self.args.get('bot') or p.fase == 'jugando':
+            return
+        clase = FINALES_CINE.get(guion.clave_final(p))
+        if clase:
+            audio.callar_narrador(200)
+            self.final = clase(self.mundo, self.vendedores, p.aldeanos, LOOKS, self.tex, p)
 
     def _terminar_intro(self, saltada=False):
         self.partida.intro = False
@@ -365,12 +383,17 @@ class Juego:
             if k in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_e):
                 self._terminar_intro(saltada=True)
         elif p.fase != 'jugando':
-            if k == pygame.K_RETURN and p.tiempo_final > 6:
+            listo = self.final.terminada() if self.final else p.tiempo_final > 6
+            if self.final and not listo:
+                if k in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_e):     # saltar al título del final
+                    audio.efecto('clic')
+                    self.final.saltar()
+            elif k == pygame.K_RETURN and listo:
                 self.estado = 'menu'
                 audio.efecto('clic')
                 audio.callar_narrador()
                 self._capturar_raton()
-            elif k == pygame.K_r and p.tiempo_final > 6:
+            elif k == pygame.K_r and listo:
                 audio.callar_narrador()
                 self.nueva_partida('detective' if p.rol == 'comerciante' else 'comerciante')
         elif k == pygame.K_RETURN:
@@ -437,12 +460,17 @@ class Juego:
             j.mover(0, 0, dt, self.mundo)
         manteniendo = bool(teclas[pygame.K_e])
         p.actualizar(dt, manteniendo)
+        if p.fase != 'jugando' and self.final is None:
+            self._iniciar_final()
         for v in self.vendedores:
             v.tiempo += dt
         self.camaras.actualizar(j, dt)
         # hora del día según la ronda
         if p.fase == 'jugando':
             self.ambiente.hora = p.hora_ambiente()
+        elif self.final:
+            self.final.actualizar(dt)
+            self.ambiente.hora = self.final.hora()
         else:
             self.ambiente.hora = 1.0 if (p.fase == 'gano') == (p.rol == 'comerciante') and not \
                 (p.rol == 'comerciante' and p.fase == 'perdio') else 0.5
@@ -492,7 +520,8 @@ class Juego:
         else:
             clave = guion.clave_final(p)
             audio.musica('final_' + clave)
-            self._sonidos_final(p, clave)
+            if not self.final:                  # con la animación, las voces las lleva ella
+                self._sonidos_final(p, clave)
         audio.actualizar(dt, jugando=True, hora=self.ambiente.hora,
                          analizando=p.fase == 'jugando' and p.analizando is not None)
 
@@ -522,7 +551,12 @@ class Juego:
         self.ambiente.fondo()
 
         p = self.partida
-        intro = self.intro if (p and p.intro and self.estado == 'jugando') else None
+        intro = None                        # la intro o el final animado que se está viendo
+        if p and self.estado == 'jugando':
+            if p.intro and self.intro:
+                intro = self.intro
+            elif p.fase != 'jugando' and self.final:
+                intro = self.final
         fov = float(A.fov) if self.camaras.modo == PRIMERA and self.estado == 'jugando' else A.fov - 15.0
         glMatrixMode(GL_PROJECTION)
         glLoadIdentity()
@@ -541,7 +575,7 @@ class Juego:
             self.camaras.orbital.aplicar()
             foco = self.camaras.orbital.objetivo
         self.ui.guardar_matrices()
-        self.ambiente.aplicar(self.mundo.antorchas, foco, self.tiempo)
+        self.ambiente.aplicar(self.mundo.antorchas + (intro.luces_extra() if intro else []), foco, self.tiempo)
 
         self.mundo.dibujar()
         gente = list(self.vendedores)
@@ -560,7 +594,7 @@ class Juego:
             self._objetos_del_juego(p)
             self._marcadores(p)
         self._llamas(foco)
-        if self.estado == 'jugando' and p.fase != 'jugando':
+        if self.estado == 'jugando' and p.fase != 'jugando' and not intro:
             self._escena_final(p)
         if fp and p.fase == 'jugando':
             glClear(GL_DEPTH_BUFFER_BIT)
@@ -693,6 +727,8 @@ class Juego:
             self.tarjeta = ui.menu(self.tiempo, self._raton_logico())
         elif self.partida.intro and self.intro:
             self.intro.dibujar_2d(ui)
+        elif self.partida.fase != 'jugando' and self.final:
+            self.final.dibujar_2d(ui)
         else:
             p = self.partida
             ui.burbujas(p.visibles() + [p.ia], p)
