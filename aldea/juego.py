@@ -18,9 +18,9 @@ from OpenGL.GL import (
 from OpenGL.GLU import gluPerspective
 
 from . import audio, cuarto, guion, malla, modelo, reglas, venta
-from .ajustes import A, CALIDADES, RESOLUCIONES
+from .ajustes import A, CALIDADES
 from .camaras import Camaras, PRIMERA, SEGUNDA, TERCERA
-from .config import ANCHO, ALTO, FPS, VELOCIDAD_HORA
+from .config import ANCHO, ALTO, FPS
 from .interfaz import Interfaz
 from .finales import FINALES as FINALES_CINE
 from .intro import INTROS
@@ -107,6 +107,10 @@ class Juego:
         self.bestia_t = 0.0
         self.tarjeta = None
         self.pausa = False
+        self.como = False           # tarjeta «Cómo se juega» al empezar (una vez por rol)
+        self.vistos_como = set()
+        self.sacudida = 0.0         # temblor de cámara en los momentos clave
+        self.destello = None        # (color, cuándo) destello de pantalla
         self._reiniciar_pendiente = False
         self.polvo = []             # partículas de polvo al caminar: [x, y, z, vx, vy, vz, vida, (r, g, b)]
         self.creditos = False
@@ -209,11 +213,15 @@ class Juego:
             audio.efecto('clic')
             audio.callar_narrador()
         audio.efecto('transicion_dia')
+        if self.partida.rol not in self.vistos_como and not self.captura and not self.args.get('bot'):
+            self.vistos_como.add(self.partida.rol)
+            self.como = True
         self._capturar_raton()
 
     def _capturar_raton(self):
         capturar = self.estado == 'jugando' and not self.pausa and self.camaras.necesita_raton_capturado() \
-            and self.partida and self.partida.fase == 'jugando' and not self.partida.intro and not self.captura and not self.partida.quiz
+            and self.partida and self.partida.fase == 'jugando' and not self.partida.intro and not self.captura and not self.partida.quiz \
+            and not self.como
         pygame.event.set_grab(bool(capturar))
         pygame.mouse.set_visible(not capturar)
         if capturar:
@@ -302,6 +310,8 @@ class Juego:
                         A.guardar()
                     else:
                         self._tecla(s[1])
+            elif self.como and e.type == pygame.MOUSEBUTTONDOWN:
+                self._tecla(pygame.K_RETURN)
             elif self.estado == 'jugando' and e.type == pygame.MOUSEBUTTONDOWN and e.button == 1 and p and p.quiz:
                 q = p.quiz
                 if q['resultado'] is None:
@@ -326,6 +336,11 @@ class Juego:
 
     def _tecla(self, k):
         p = self.partida
+        if self.como:                       # la tarjeta de «Cómo se juega» se cierra con cualquier tecla
+            self.como = False
+            audio.efecto('clic')
+            self._capturar_raton()
+            return
         if k == pygame.K_ESCAPE:
             if self.estado == 'jugando' and p and p.intro:
                 self._terminar_intro(saltada=True)
@@ -456,7 +471,7 @@ class Juego:
             p.comprar_botas()
 
     def _actualizar(self, dt):
-        if self.pausa and self.estado == 'jugando':
+        if (self.pausa or self.como) and self.estado == 'jugando':
             return
         self.tiempo += dt
         if self.estado == 'menu':
@@ -505,6 +520,7 @@ class Juego:
             self._capturar_raton()
         manteniendo = bool(teclas[pygame.K_e])
         p.actualizar(dt, manteniendo)
+        self._momentos(p, dt)
         if p.fase != 'jugando' and self.final is None:
             self._iniciar_final()
         for v in self.vendedores:
@@ -536,6 +552,25 @@ class Juego:
             o.dist += (44 - o.dist) * min(1, dt)
             o.pitch += (24 - o.pitch) * min(1, dt)
             o.yaw += ((0 if o.yaw < 180 else 360) - o.yaw) * min(1, dt)
+
+    # ------------------------------------------------------------------ momentos clave
+    MOMENTOS = {"cree": ("¡CREE!", (1.0, 0.45, 0.35), 0.5), "desmentida": ("¡FALSA!", (0.45, 1.0, 0.6), 0.8),
+                "venta": ("¡VENDIDO!", (1.0, 0.85, 0.3), 0.35)}
+
+    def _momentos(self, p, dt):
+        """Lo que pasa en el mundo se nota: texto que salta, polvo de color, temblor y destello."""
+        self.sacudida = max(0.0, self.sacudida - dt * 2.5)
+        for tipo, x, z in p.eventos:
+            texto, col, fuerza = self.MOMENTOS[tipo]
+            y = altura(x, z)
+            self.ui.flotar(texto, x, y + 2.6, z, col)
+            for _ in range(18):
+                self.polvo.append([x + random.uniform(-0.4, 0.4), y + 1.2, z + random.uniform(-0.4, 0.4),
+                                   random.uniform(-1.5, 1.5), random.uniform(1.0, 2.6), random.uniform(-1.5, 1.5),
+                                   random.uniform(0.6, 1.1), col])
+            self.sacudida = max(self.sacudida, fuerza)
+            self.destello = (col, self.tiempo)
+        p.eventos.clear()
 
     # ------------------------------------------------------------------ polvo al caminar
     def _soltar_polvo(self, j, suelo):
@@ -670,6 +705,9 @@ class Juego:
             foco = intro.aplicar_camara()
         elif self.estado == 'jugando':
             self.camaras.aplicar(j, mezcla)
+            if self.sacudida > 0:                       # temblor corto al convencer, desmentir o vender
+                k = self.sacudida * 0.25
+                glTranslatef(random.uniform(-k, k), random.uniform(-k, k), 0)
             foco = [j.x, j.y, j.z]
         else:
             self.camaras.orbital.aplicar()
@@ -938,6 +976,10 @@ class Juego:
                     ui.subtitulos(p)
                 if p.quiz:
                     ui.quiz(p.quiz, self._raton_logico())
+                if self.destello and self.tiempo - self.destello[1] < 0.35:
+                    ui.destello(self.destello[0], 1 - (self.tiempo - self.destello[1]) / 0.35)
+                if self.como:
+                    ui.como_jugar(p.rol, self.tiempo)
                 if self.pausa:
                     ui.pausa(self.tiempo)
             else:
@@ -961,7 +1003,6 @@ class Juego:
         p = self.partida
         j = p.jugador
         dt = 1 / 30
-        objetivo = None
         sig_pista = 0.0
         ultimo, atasco = (0.0, 0.0), 0
         pasos = 0

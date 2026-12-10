@@ -218,6 +218,8 @@ class Partida:
         self.evento = dict(tipo=self.rng.choice(EVENTOS), ronda=self.rng.choice((2, 3)), f=self.rng.uniform(0.32, 0.5), hecho=False)
         self.tormenta_t = 0.0
         self.credibilidad = 3               # detective: errores que puede cometer antes de perder
+        self.eventos = []                   # momentos clave para la interfaz: (tipo, x, z) — los consume juego.py
+        self._guia_previa = None            # el destino que viene marcando la flecha (ver _elegir)
         self.sueno = None                   # escena de dormir del detective (ver iniciar_sueno)
         self.dormido_ronda = 0
         self.quiz = None                    # análisis de una pista en curso (ver iniciar_quiz)
@@ -498,6 +500,7 @@ class Partida:
         # el chisme ayuda, pero nadie cree solo por lo que le contaron: tiene que haber visto al menos una pista
         a.convencido = len(self.vistas_de(a)) >= self._umbral(a) and (bool(propias) or self.colectiva())
         if a.convencido and not antes:
+            self.eventos.append(("cree", a.x, a.z))
             a.decir("bestia_existe", 3.5)
             audio.efecto("convencido", pos=(a.x, a.z))
             self.aviso(f"{a.nombre} ya cree en la Bestia ({self.n_convencidos()}/{len(self.aldeanos)})",
@@ -629,6 +632,7 @@ class Partida:
             a.decir("dame_amuleto", 2.5)
             self._protagonista("comerciante_vende")
             self.venta = venta.empezar(self, a)
+            self.eventos.append(("venta", a.x, a.z))
             self.venta["precio"] = self.precio(a)
 
     def _venta(self, dt):
@@ -1111,6 +1115,7 @@ class Partida:
         p.falsa = True
         p.progreso = 1.0
         self.desmentidas += 1
+        self.eventos.append(("desmentida", p.x, p.z))
         if self.rol == "detective":
             audio.efecto("desmentida")
             self._protagonista("detective_desmiente", espera=0.0)
@@ -1145,6 +1150,13 @@ class Partida:
 
     def objetivo(self):
         """(texto, (x, z) o None). El primer minuto es un tutorial: primero caminar hacia la flecha."""
+        clave = (self.reloj, self.t, self.jugador.x, self.jugador.z, self.fase)
+        if getattr(self, "_obj_clave", None) == clave:      # se pide varias veces por cuadro: se calcula una
+            return self._obj
+        self._obj_clave, self._obj = clave, self._objetivo_con_guia()
+        return self._obj
+
+    def _objetivo_con_guia(self):
         texto, destino = self._objetivo()
         paso = self.paso_guia(destino)
         if paso:
@@ -1155,10 +1167,23 @@ class Partida:
             return ("Desmiente 3 pistas falsas: búscalas en los caminos", destino)
         return texto, destino
 
+    def _elegir(self, lista):
+        """El más cercano, pero sin saltar de uno a otro: se mantiene el elegido antes mientras siga en la lista
+        y no haya otro claramente más cerca (así la flecha no cambia de destino a cada paso)."""
+        if not lista:
+            return None
+        j = self.jugador
+        d = lambda o: (o.x - j.x) ** 2 + (o.z - j.z) ** 2
+        mejor = min(lista, key=d)
+        previo = self._guia_previa
+        if previo is not None and previo is not mejor and any(o is previo for o in lista) and d(previo) < d(mejor) * 2.25 + 9:
+            mejor = previo
+        self._guia_previa = mejor
+        return mejor
+
     def _objetivo(self):
         """(texto, (x, z) o None): lo siguiente que debería hacer el jugador, siempre claro."""
         j = self.jugador
-        dist = lambda o: (o.x - j.x) ** 2 + (o.z - j.z) ** 2
         ald = self.visibles()
         fase = self.fase_dia()
         if self.rol == "comerciante":
@@ -1168,7 +1193,7 @@ class Partida:
                 return (f"¡Refuerza tu {q.tipo}! (E · 1 tronco)", (q.x, q.z))
             listos = self.clientes_listos()
             if listos:
-                a = min(listos, key=dist)
+                a = self._elegir(listos)
                 return (f"Véndele un amuleto a {a.nombre} (E)  ·  ${self.precio(a)}", (a.x, a.z))
             inv = self.inv
             vivas = {q.tipo for q in self.activas()}
@@ -1181,9 +1206,8 @@ class Partida:
                 cortos = [k for k, tengo, nec in self.plan_noche()[1] if tengo < nec]
                 if not cortos:
                     return None
-                r = self.cercano([x for x in self.recursos if x.activo and x.tipo in cortos], j.x, j.z, 999)
+                r = self._elegir([x for x in self.recursos if x.activo and x.tipo in cortos])
                 tipo = r.tipo if r else cortos[0]
-                para = next((t for t in faltan if tipo in RECETAS[t]), faltan[0])
                 return (f"Recoge {tipo} (E) en {r.zona if r else LUGAR_INSUMO[tipo]}",
                         (r.x, r.z) if r else None)
             if fase == "noche":
@@ -1206,19 +1230,19 @@ class Partida:
                 return ("Pistas listas: espera al amanecer", None)
             sin_oir = self.sin_chisme()
             if sin_oir:
-                a = min(sin_oir, key=dist)
+                a = self._elegir(sin_oir)
                 return (f"Cuéntale el chisme a {a.nombre} (E)", (a.x, a.z))
             rec = recoger()
             if rec:
                 return rec
             if ald:
-                a = min(ald, key=dist)
+                a = self._elegir(ald)
                 return ("Habla con los aldeanos: el rumor se contagia", (a.x, a.z))
             return ("Espera la noche para dejar más pistas", None)
         # detective
         reveladas = [q for q in self.activas() if q.revelada and self.reloj >= q.bloqueada]
         if reveladas:
-            q = min(reveladas, key=dist)
+            q = self._elegir(reveladas)
             return (f"Analiza la pista de {q.tipo} (E)", (q.x, q.z))
         bloqueadas = [q for q in self.activas() if q.revelada and self.reloj < q.bloqueada]
         if fase in ("noche", "manana"):
@@ -1228,9 +1252,9 @@ class Partida:
             return ("Busca pistas en los caminos de entrada", self.entrada_cercana())
         sin = [a for a in ald if not a.interrogado]
         if sin:
-            a = min(sin, key=dist)
+            a = self._elegir(sin)
             return (f"Interroga a {a.nombre} (E)", (a.x, a.z))
         if ald:
-            a = min(ald, key=dist)
+            a = self._elegir(ald)
             return (f"Habla otra vez con {a.nombre} o revisa los caminos", (a.x, a.z))
         return ("Revisa los caminos de entrada", self.entrada_cercana())

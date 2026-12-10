@@ -11,11 +11,11 @@ import os
 import random
 from OpenGL.GL import (
     glGenLists, glNewList, glEndList, glCallList, glBindTexture, glColor3f,
-    glColor4f, glBegin, glEnd, glVertex3f, glNormal3f, glTexCoord2f,
+    glBegin, glEnd, glVertex3f, glNormal3f, glTexCoord2f,
     glPushMatrix, glPopMatrix, glTranslatef, glRotatef, glEnable, glDisable,
     glAlphaFunc, glDepthMask, glBlendFunc, glPolygonOffset,
-    GL_COMPILE, GL_TEXTURE_2D, GL_QUADS, GL_QUAD_STRIP, GL_TRIANGLES,
-    GL_TRIANGLE_FAN, GL_ALPHA_TEST, GL_GREATER, GL_BLEND, GL_SRC_ALPHA,
+    GL_COMPILE, GL_TEXTURE_2D, GL_QUADS,
+    GL_ALPHA_TEST, GL_GREATER, GL_BLEND, GL_SRC_ALPHA,
     GL_ONE_MINUS_SRC_ALPHA, GL_FALSE, GL_TRUE, GL_LIGHTING,
     GL_POLYGON_OFFSET_FILL,
 )
@@ -26,7 +26,7 @@ from .ajustes import A
 from .config import LADO
 
 
-from .relieve import altura, suave  # noqa: E402  (el relieve vive aparte para compartirlo con Blender)
+from .relieve import altura  # noqa: E402  (el relieve vive aparte para compartirlo con Blender)
 
 
 def _hash(i, j):

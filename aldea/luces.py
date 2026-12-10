@@ -6,7 +6,7 @@ Se interpola entre tres "fotogramas clave" de color.
 import math
 from .ajustes import A
 from OpenGL.GL import (
-    glClearColor, glFogfv, glLightfv, glLightf, glLightModelfv, glEnable, glDisable,
+    glFogfv, glLightfv, glLightf, glLightModelfv, glEnable, glDisable,
     glMatrixMode, glPushMatrix, glPopMatrix, glLoadIdentity, glOrtho, glBegin, glEnd,
     glColor3f, glVertex2f, glFogi, glFogf,
     GL_FOG_COLOR, GL_FOG, GL_FOG_MODE, GL_LINEAR, GL_FOG_START, GL_FOG_END,

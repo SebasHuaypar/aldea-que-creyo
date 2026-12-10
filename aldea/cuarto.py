@@ -5,8 +5,8 @@ solo se ve durante la escena de dormir. `dibujar(t, j, tiempo)` pone cámara, lu
 """
 import math
 from OpenGL.GL import (
-    glDisable, glEnable, glColor3f, glColor4f, glPushMatrix, glPopMatrix, glTranslatef, glRotatef, glLightfv,
-    glLightf, glLightModelfv, glBegin, glEnd, glVertex3f, glLineWidth, glNormal3f,
+    glDisable, glEnable, glColor3f, glPushMatrix, glPopMatrix, glTranslatef, glRotatef, glLightfv,
+    glLightf, glLightModelfv, glBegin, glEnd, glVertex3f, glLineWidth,
     GL_FOG, GL_LIGHTING, GL_LIGHT0, GL_LIGHT1, GL_LIGHT2, GL_LIGHT3, GL_LIGHT4, GL_LIGHT5, GL_LIGHT6, GL_LIGHT7,
     GL_TEXTURE_2D, GL_LIGHT_MODEL_AMBIENT, GL_POSITION, GL_DIFFUSE, GL_AMBIENT, GL_SPECULAR,
     GL_CONSTANT_ATTENUATION, GL_LINEAR_ATTENUATION, GL_QUADRATIC_ATTENUATION, GL_LINES, GL_QUADS,
@@ -138,7 +138,7 @@ def dibujar(u, j, tiempo):
     glDisable(GL_FOG)
     glEnable(GL_LIGHTING)
     glDisable(GL_TEXTURE_2D)
-    ojo = camara(u)
+    camara(u)
     luces(u, tiempo)
     _sala()
     _cama()

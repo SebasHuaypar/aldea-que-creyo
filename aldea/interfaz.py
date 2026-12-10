@@ -12,7 +12,7 @@ from OpenGL.GL import (
 )
 from OpenGL.GLU import gluProject
 from .config import ANCHO, ALTO
-from . import audio, guion, reglas, venta
+from . import audio, guion, reglas
 from .camaras import NOMBRES
 from .mundo import altura
 from .ajustes import A
@@ -584,7 +584,6 @@ class Interfaz:
         self.chico.centrado(letra, x + w / 2, y + 5, (1, 1, 1, 1) if activa else (0.6, 0.6, 0.6, 0.6))
 
     def hud(self, partida, camaras, fps):
-        j = partida.jugador
         mer = partida.rol == "comerciante"
         # primero lo que va pegado al mundo (queda debajo de los paneles)
         if not partida.venta:
@@ -636,7 +635,6 @@ class Interfaz:
         self.lateral(partida)
         # teclas de fabricación (comerciante): se apagan si faltan insumos
         if mer:
-            from . import reglas as R
             x = 18                   # las trampas (Z X V) ya están en el panel lateral
             ok = partida.dinero >= 40 and not partida.botas
             self.tecla("B", x, ALTO - 78, ok)
@@ -926,7 +924,8 @@ class Interfaz:
         if d < 3.0 or (aldeano and d < 20):       # de cerca, a un aldeano ya lo marcan su nombre y su icono
             return
         pos = self.proyectar(x, altura(x, z) + (3.9 if aldeano else 3.1), z)
-        if not pos or not (20 < pos[0] < ANCHO - 20 and 20 < pos[1] < ALTO - 20):
+        if not pos or not (40 < pos[0] < ANCHO - 40 and 110 < pos[1] < ALTO - 40):
+            self._flecha_borde(self._direccion(x, altura(x, z) + 1.5, z), d)
             return
         cx, cy = pos[0], pos[1] + 3 * math.sin(self.tick * 4)
         glDisable(GL_TEXTURE_2D)
@@ -937,6 +936,43 @@ class Interfaz:
                 glVertex2f(cx + dx, cy + dy)
             glEnd()
         self.chico.centrado(f"{d:.0f} m", cx, cy + 15, (0.75, 1, 1, 1))
+
+    def _direccion(self, x, y, z):
+        """Hacia dónde queda un punto en pantalla aunque esté detrás de la cámara (para la flecha del borde)."""
+        if self.matrices is None:
+            return None
+        mv = self.matrices[0]
+        ex = x * mv[0][0] + y * mv[1][0] + z * mv[2][0] + mv[3][0]      # el punto visto desde la cámara
+        ey = x * mv[0][1] + y * mv[1][1] + z * mv[2][1] + mv[3][1]
+        ez = x * mv[0][2] + y * mv[1][2] + z * mv[2][2] + mv[3][2]
+        if ez > -0.1:                                                     # detrás: se proyecta al revés
+            return ANCHO / 2 + ex * 1000, ALTO / 2 + 40 + max(0.2, abs(ey)) * 1000
+        return ANCHO / 2 + ex / -ez * 1000, ALTO / 2 + 40 - ey / -ez * 1000
+
+    def _flecha_borde(self, pos, d):
+        """El objetivo no se ve: una flecha pegada al borde de la pantalla, del lado donde está."""
+        cx, cy = ANCHO / 2, ALTO / 2 + 40
+        if pos is None:
+            dx, dy = 0.0, 1.0
+        else:
+            dx, dy = pos[0] - cx, pos[1] - cy
+        n = math.hypot(dx, dy) or 1.0
+        dx, dy = dx / n, dy / n
+        k = min((ANCHO / 2 - 60) / max(abs(dx), 1e-3), (ALTO / 2 - 110) / max(abs(dy), 1e-3))
+        px, py = cx + dx * k, cy + dy * k
+        pulso = 4 * math.sin(self.tick * 5)
+        px, py = px + dx * pulso, py + dy * pulso
+        circulo(px, py, 20, (0.07, 0.08, 0.11, 0.8), 20)
+        glDisable(GL_TEXTURE_2D)
+        glColor4f(0.45, 0.95, 1.0, 1)
+        glBegin(GL_TRIANGLE_FAN)
+        ox, oy = -dy, dx
+        glVertex2f(px + dx * 12, py + dy * 12)
+        glVertex2f(px - dx * 6 + ox * 9, py - dy * 6 + oy * 9)
+        glVertex2f(px - dx * 2, py - dy * 2)
+        glVertex2f(px - dx * 6 - ox * 9, py - dy * 6 - oy * 9)
+        glEnd()
+        self.mini.centrado(f"{d:.0f} m", px, py + 22, (0.7, 1, 1, 0.9))
 
     def _icono_aldeano(self, cx, cy, tipo):
         """Icono sobre la cabeza: moneda (quiere comprar), globo (falta contarle el chisme), ? (sin interrogar)."""
@@ -1098,23 +1134,92 @@ class Interfaz:
         self.chico.centrado("F6 y F11 reinician el juego para aplicarse", ANCHO / 2, ALTO - 52, (1, 1, 1, 0.4))
         return sobre
 
+    def destello(self, col, a):
+        """Brillo de colores en los bordes de la pantalla (momento clave)."""
+        k = 0.22 * a
+        for i in range(6):
+            g = 8 + i * 10
+            c = (*col[:3], k * (1 - i / 6))
+            rect(0, 0, ANCHO, g, c)
+            rect(0, ALTO - g, ANCHO, g, c)
+            rect(0, 0, g, ALTO, c)
+            rect(ANCHO - g, 0, g, ALTO, c)
+
+    COMO = {
+        "comerciante": ("Cómo se juega: el comerciante", (1, 0.82, 0.4), [
+            ("NOCHE", "Junta materiales (E) y deja trampas falsas en los caminos: Z huella, X ofrenda, V destrozo",
+             "pista_huella"),
+            ("MAÑANA", "Los aldeanos encuentran tus pistas. Cuéntales el chisme (E) para que corra el rumor", None),
+            ("TARDE", "Quien cree en la Bestia te compra un amuleto (E). Junta $280 antes de la tercera noche",
+             "amuleto")]),
+        "detective": ("Cómo se juega: el detective", (0.5, 0.85, 1.0), [
+            ("NOCHE", "Duermes. Mientras tanto, el comerciante deja pistas falsas en los caminos", "pista_aullido"),
+            ("DÍA", "Sigue la flecha, encuentra cada pista y analízala (E): responde con 1, 2, 3 o clic", "acc_lupa"),
+            ("META", "Desmiente 3 pistas antes de la noche final. Si te equivocas 3 veces, pierdes", "pista_destrozo")]),
+    }
+
+    def como_jugar(self, rol, t):
+        """Tarjeta de tres pasos antes de empezar: qué pasa de noche, de día y cómo se gana."""
+        titulo, col, pasos = self.COMO[rol]
+        rect(0, 0, ANCHO, ALTO, (0.02, 0.02, 0.04, 0.6))
+        w, h = 900, 400
+        x0, y0 = ANCHO / 2 - w / 2, ALTO / 2 - h / 2
+        tarjeta(x0, y0, w, h, 22, (0.08, 0.09, 0.12, 0.97))
+        self.medio.centrado(titulo, ANCHO / 2, y0 + 26, (*col, 1))
+        cw = (w - 80) / 3
+        for i, (fase, texto, icono) in enumerate(pasos):
+            cx = x0 + 40 + i * cw
+            rrect(cx + 6, y0 + 76, cw - 12, 250, 16, (1, 1, 1, 0.04))
+            circulo(cx + 36, y0 + 106, 15, (*col, 1), 20)
+            self.chico.centrado(str(i + 1), cx + 36, y0 + 95, (0.06, 0.06, 0.08, 1), sombra=False)
+            self.mini.dibujar(fase, cx + 60, y0 + 98, (*col, 1))
+            if icono:
+                self.modelo_icono(icono, cx + cw / 2, y0 + 172, 80)
+            else:
+                circulo(cx + cw / 2, y0 + 172, 30, (1, 1, 1, 0.06), 24)
+                self.grande.centrado("!", cx + cw / 2, y0 + 136, (*col, 1))
+            for k, ln in enumerate(self._partir(texto, 30)):
+                self.chico.centrado(ln, cx + cw / 2, y0 + 226 + k * 22, (1, 1, 1, 0.9))
+        self.chico.centrado("Pulsa cualquier tecla o haz clic para empezar", ANCHO / 2, y0 + h - 46,
+                            (1, 1, 1, 0.5 + 0.35 * math.sin(t * 3)))
+
     def pausa(self, t):
-        rect(0, 0, ANCHO, ALTO, (0, 0, 0, 0.72))
-        self.grande.centrado("Pausa", ANCHO / 2, 110, (1, 0.93, 0.75, 1))
-        rect(ANCHO / 2 - 40, 190, 80, 1, (1, 0.85, 0.5, 0.7))
-        filas = [("WASD", "mover"), ("Shift", "correr"), ("Espacio", "saltar"), ("Ratón", "mirar"),
-                 ("F1  F2  F3", "primera, segunda y tercera persona"),
-                 ("E", "recoger · contar el chisme · vender · interrogar · analizar"),
-                 ("Z  X", "huella y ofrenda en los caminos (de noche)"), ("V", "destrozo: rompe una valla (de noche)"),
-                 ("B", "botas veloces"),
-                 ("F7  F8  F9", "volumen de música, efectos y voces"), ("F10", "campo de visión (POV)"), ("F11", "pantalla completa (solo desde el menú)")]
-        y = 225
+        """Pausa: controles a la izquierda, opciones a la derecha, en tarjetas."""
+        rect(0, 0, ANCHO, ALTO, (0.02, 0.02, 0.04, 0.62))
+        self.grande.centrado("Pausa", ANCHO / 2, 50, (1, 0.93, 0.75, 1))
+        x0, y0, w, h = ANCHO / 2 - 450, 150, 520, 420
+        tarjeta(x0, y0, w, h, 20, (0.08, 0.09, 0.12, 0.95))
+        self.mini.dibujar("CONTROLES", x0 + 28, y0 + 22, (1, 0.85, 0.5, 1))
+        filas = [("W A S D", "mover"), ("Shift", "correr"), ("Espacio", "saltar"), ("Ratón", "mirar"),
+                 ("E", "recoger · chisme · vender · interrogar · analizar"), ("Z  X  V", "trampas (de noche)"),
+                 ("B", "botas veloces"), ("1  2  3", "responder el análisis"), ("F1  F2  F3", "cámaras")]
+        y = y0 + 54
         for tecla, texto in filas:
-            self.chico.dibujar(tecla, ANCHO / 2 - 230, y, (1, 0.85, 0.5, 1))
-            self.chico.dibujar(texto, ANCHO / 2 - 90, y, (0.88, 0.9, 0.95, 0.9))
-            y += 29
-        self.chico.centrado("Esc  seguir jugando        M  menú principal        Q  salir del juego", ANCHO / 2, 565,
-                            (1, 1, 1, 0.55 + 0.35 * math.sin(t * 3)))
+            ancho = self.chico.ancho(tecla) + 18
+            rrect(x0 + 28, y - 2, ancho, 26, 7, (1, 1, 1, 0.08))
+            self.chico.dibujar(tecla, x0 + 37, y, (1, 0.88, 0.6, 1))
+            self.chico.dibujar(texto, x0 + 160, y, (1, 1, 1, 0.85))
+            y += 38
+        x1, w1 = x0 + w + 20, 360
+        tarjeta(x1, y0, w1, h, 20, (0.08, 0.09, 0.12, 0.95))
+        self.mini.dibujar("OPCIONES", x1 + 28, y0 + 22, (1, 0.85, 0.5, 1))
+        pct = lambda v: f"{round(v * 100)} %"
+        ops = [("F7", "Música", pct(A.vol_musica)), ("F8", "Efectos", pct(A.vol_efectos)),
+               ("F9", "Voces", pct(A.vol_voces)), ("F10", "Visión", f"{A.fov}°")]
+        y = y0 + 54
+        for tecla, nombre, valor in ops:
+            rrect(x1 + 28, y - 2, 44, 26, 7, (1, 1, 1, 0.08))
+            self.chico.centrado(tecla, x1 + 50, y, (1, 0.88, 0.6, 1))
+            self.chico.dibujar(nombre, x1 + 88, y, (1, 1, 1, 0.85))
+            self.chico.dibujar(valor, x1 + w1 - 28 - self.chico.ancho(valor), y, (1, 1, 1, 1))
+            y += 38
+        y += 20
+        for tecla, texto, c in (("Esc", "seguir jugando", (0.5, 1, 0.65)), ("M", "menú principal", (1, 1, 1)),
+                                ("Q", "salir del juego", (1, 0.6, 0.55))):
+            rrect(x1 + 28, y - 6, w1 - 56, 40, 12, (*c, 0.1))
+            self.chico.dibujar(tecla, x1 + 44, y + 3, (*c, 1))
+            self.chico.dibujar(texto, x1 + 100, y + 3, (1, 1, 1, 0.9))
+            y += 50
 
     def resumen(self, partida, a=1.0):
         """Estadísticas de la partida, debajo del título del final."""
