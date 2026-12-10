@@ -632,7 +632,6 @@ class Partida:
             a.decir("dame_amuleto", 2.5)
             self._protagonista("comerciante_vende")
             self.venta = venta.empezar(self, a)
-            self.eventos.append(("venta", a.x, a.z))
             self.venta["precio"] = self.precio(a)
 
     def _venta(self, dt):
@@ -647,6 +646,8 @@ class Partida:
         if not v["cobrado"] and v["t"] >= venta.COBRO:
             v["cobrado"] = True
             self.dinero += v["precio"]
+            j, a = self.jugador, v["a"]      # «¡VENDIDO! +$N» entre los dos cuando ya pagó (no al empezar la venta)
+            self.eventos.append(("venta", (a.x + j.x) / 2, (a.z + j.z) / 2))
             audio.efecto("venta")
             self.aviso(f"Vendiste un amuleto a {v['a'].nombre}: +${v['precio']}", 3.0, (1.0, 0.85, 0.3))
         if v["t"] >= venta.DURACION:

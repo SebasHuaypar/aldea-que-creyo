@@ -562,8 +562,10 @@ class Juego:
         self.sacudida = max(0.0, self.sacudida - dt * 2.5)
         for tipo, x, z in p.eventos:
             texto, col, fuerza = self.MOMENTOS[tipo]
+            if tipo == "venta" and p.venta:            # un solo texto con lo cobrado: dos a la vez se pisaban
+                texto = f"{texto}  +${p.venta['precio']}"
             y = altura(x, z)
-            self.ui.flotar(texto, x, y + 2.6, z, col)
+            self.ui.flotar(texto, x, y + (2.2 if tipo == "venta" else 2.6), z, col)
             for _ in range(18):
                 self.polvo.append([x + random.uniform(-0.4, 0.4), y + 1.2, z + random.uniform(-0.4, 0.4),
                                    random.uniform(-1.5, 1.5), random.uniform(1.0, 2.6), random.uniform(-1.5, 1.5),
@@ -966,7 +968,9 @@ class Juego:
             ui.burbujas(p.visibles() + [p.ia], p)
             ui.etiquetas(p)
             ui.tick = self.tiempo
-            if p.fase == 'jugando':
+            if p.fase == 'jugando' and self.pausa:
+                ui.pausa(self.tiempo)          # sin el HUD debajo: la tarjeta del objetivo quedaba bajo el título
+            elif p.fase == 'jugando':
                 if p.sueno:
                     ui.sueno(p, self.tiempo)
                 else:
@@ -980,8 +984,6 @@ class Juego:
                     ui.destello(self.destello[0], 1 - (self.tiempo - self.destello[1]) / 0.35)
                 if self.como:
                     ui.como_jugar(p.rol, self.tiempo)
-                if self.pausa:
-                    ui.pausa(self.tiempo)
             else:
                 ui.final(p)
         if self.creditos:

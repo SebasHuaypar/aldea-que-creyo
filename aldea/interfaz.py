@@ -342,10 +342,7 @@ class Interfaz:
         texto, destino = partida.objetivo()
         fase = partida.fase_dia()
         col = self.FASE_COLOR[fase]
-        if self.chico.ancho(texto) > 400:
-            while self.chico.ancho(texto + "…") > 400:
-                texto = texto[:-1]
-            texto = texto.rstrip() + "…"
+        texto = self._acortar(texto, 520)          # 520 + 110 cabe entre las tarjetas de los lados
         w = max(300, self.chico.ancho(texto) + (110 if destino else 56))
         x0 = ANCHO / 2 - w / 2
         tarjeta(x0, 12, w, 68, 16)
@@ -377,6 +374,25 @@ class Interfaz:
             glEnd()
             d = f"{dist:.0f} m"
             self.mini.dibujar(d, ax - 16 - self.mini.ancho(d), 47, (0.6, 0.95, 1, 0.85))
+
+    def _acortar(self, texto, limite):
+        """Recorta el objetivo si no cabe. El rodeo del final («· rodea la casa») queda entero, porque es lo que
+        dice por dónde ir: se recorta lo de antes. Se mide sin crear texturas y se recuerda el resultado."""
+        cortes = self.__dict__.setdefault("_cortes", {})
+        if texto not in cortes:
+            medir = lambda t: self.chico.fuente.size(t or " ")[0]
+            corto = texto
+            if medir(texto) > limite:
+                cabeza, sep, cola = texto.rpartition("  ·  ")
+                if not sep or medir(sep + cola) > limite / 2:
+                    cabeza, sep, cola = texto, "", ""
+                while cabeza and medir(cabeza.rstrip() + "…" + sep + cola) > limite:
+                    cabeza = cabeza[:-1]
+                corto = cabeza.rstrip() + "…" + sep + cola
+            if len(cortes) > 300:
+                cortes.clear()
+            cortes[texto] = corto
+        return cortes[texto]
 
     def etiquetas_aldeanos(self, partida, camaras):
         """Nombre y personalidad sobre cada aldeano cercano, y un icono de lo que puedes hacer con él, que se ve
@@ -510,12 +526,13 @@ class Interfaz:
             frases = guion.PENSAMIENTOS[min(3, s["ronda"])]
             cabeza = self.proyectar(0.0, 1.45, -2.45) or (ANCHO / 2, ALTO / 2)
             for n, f in enumerate(frases):
-                u0 = 0.3 + n * 4.5
-                if u0 <= u < u0 + 4.5:
+                u0, dur = s["pens"][n]          # cuándo empieza y cuánto dura su voz (ver reglas.iniciar_sueno)
+                dur += 0.3
+                if u0 <= u < u0 + dur:
                     if not s.setdefault("voz", set()) >= {n}:
                         s["voz"].add(n)
                         audio.narrar(f"pensamiento_{min(3, s['ronda'])}_{n + 1}")
-                    a = max(0.0, min(1.0, (u - u0) / 0.6, (u0 + 4.5 - u) / 0.6))
+                    a = max(0.0, min(1.0, (u - u0) / 0.6, (u0 + dur - u) / 0.6))
                     sube = 8 * (1 - min(1.0, (u - u0) / 0.6))
                     lineas = self._partir(f, 44)
                     w = max(self.pensar.ancho(l) for l in lineas) + 64
@@ -888,7 +905,7 @@ class Interfaz:
         self.flotantes = self.flotantes[-8:]
 
     def _flotantes(self, partida):
-        """Textos que suben y se desvanecen (+1 tronco al recoger, +$34 al cobrar)."""
+        """Textos que suben y se desvanecen (+1 tronco al recoger). Lo cobrado va en «¡VENDIDO! +$N» (juego._momentos)."""
         j = partida.jugador
         if self._inv is not None:
             for k, n in partida.inv.items():
@@ -896,10 +913,6 @@ class Interfaz:
                     self._destello[k] = self.tick
                     self.flotar(f"+{unidades(k, n - self._inv[k])}", j.x, j.y + 2.1, j.z, CLARO_RECURSO[k])
         self._inv = dict(partida.inv)
-        v = partida.venta
-        if v and v["cobrado"] and not v.get("flotado"):
-            v["flotado"] = True
-            self.flotar(f"+${v['precio']}", j.x, j.y + 2.2, j.z, (1.0, 0.85, 0.3))
         vivos = []
         for f in self.flotantes:
             texto, x, y, z, nacido, col = f
@@ -965,12 +978,14 @@ class Interfaz:
         circulo(px, py, 20, (0.07, 0.08, 0.11, 0.8), 20)
         glDisable(GL_TEXTURE_2D)
         glColor4f(0.45, 0.95, 1.0, 1)
+        # punta larga y base angosta con una muesca honda (como la flecha de la tarjeta de arriba): si fuera casi
+        # un triángulo equilátero, cualquiera de sus esquinas parecería la punta
         glBegin(GL_TRIANGLE_FAN)
         ox, oy = -dy, dx
         glVertex2f(px + dx * 12, py + dy * 12)
-        glVertex2f(px - dx * 6 + ox * 9, py - dy * 6 + oy * 9)
-        glVertex2f(px - dx * 2, py - dy * 2)
-        glVertex2f(px - dx * 6 - ox * 9, py - dy * 6 - oy * 9)
+        glVertex2f(px - dx * 9 + ox * 6.5, py - dy * 9 + oy * 6.5)
+        glVertex2f(px - dx * 3, py - dy * 3)
+        glVertex2f(px - dx * 9 - ox * 6.5, py - dy * 9 - oy * 6.5)
         glEnd()
         self.mini.centrado(f"{d:.0f} m", px, py + 22, (0.7, 1, 1, 0.9))
 
@@ -1005,10 +1020,19 @@ class Interfaz:
                 return "E", "reforzar la pista (1 tronco)"
             a = partida.cliente_cercano()
             if a:
-                if a.convencido and a.compras < 3:
+                if a in partida.clientes_listos():
                     return "E", f"vender amuleto a {a.nombre} (${partida.precio(a)})", (a.x, a.y + a.hs + 2.1 * a.escala, a.z)
                 if not a.convencido:
                     return "E", f"contarle el chisme a {a.nombre}", (a.x, a.y + a.hs + 2.1 * a.escala, a.z)
+                # cree, pero ahora no compra (mismas reglas que vender): se dice por qué en vez de ofrecer la E
+                if not reglas.PERSONALIDADES[a.personalidad]["compra"]:
+                    return None, f"{a.nombre} no compra amuletos"
+                if a.compras >= 3:
+                    return None, f"{a.nombre} ya tiene sus amuletos"
+                if a.compra_ronda == partida.ronda:
+                    return None, f"{a.nombre} ya compró hoy"
+                if partida.fase_dia() in ("noche", "manana"):
+                    return None, f"{a.nombre} compra por la tarde"
                 return None, f"{a.nombre} ({reglas.PERSONALIDADES[a.personalidad]['texto']})"
             if partida.fase_dia() == "noche":
                 faltan = partida.plan_noche()[0]
