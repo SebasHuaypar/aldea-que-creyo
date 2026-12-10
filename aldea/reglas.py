@@ -1245,11 +1245,26 @@ class Partida:
             q = self._elegir(reveladas)
             return (f"Analiza la pista de {q.tipo} (E)", (q.x, q.z))
         bloqueadas = [q for q in self.activas() if q.revelada and self.reloj < q.bloqueada]
+        ocultas = [q for q in self.activas() if not q.revelada]
+
+        def buscar(texto):
+            """Hacia una pista real aún sin descubrir; si no hay ninguna, a un camino de entrada (y al llegar, nada)."""
+            if ocultas:
+                q = self._elegir(ocultas)
+                return ("Algo raro hay por aquí: acércate para descubrirlo", (q.x, q.z))
+            e = self.entrada_cercana()
+            if (e[0] - j.x) ** 2 + (e[1] - j.z) ** 2 < 36:
+                return ("Aún no hay pistas nuevas: espera o habla con los aldeanos", None)
+            return (texto, e)
+
         if fase in ("noche", "manana"):
             if bloqueadas:
                 q = min(bloqueadas, key=lambda q: q.bloqueada)
-                return (f"Reintenta la {q.tipo} en {int(q.bloqueada - self.reloj) + 1} s  ·  busca otras", self.entrada_cercana())
-            return ("Busca pistas en los caminos de entrada", self.entrada_cercana())
+                t, d = buscar("")
+                return (f"Reintenta la {q.tipo} en {int(q.bloqueada - self.reloj) + 1} s  ·  busca otras", d)
+            return buscar("Busca pistas en los caminos de entrada")
+        if ocultas and len(ocultas) >= len([a for a in ald if not a.interrogado]):
+            return buscar("")
         sin = [a for a in ald if not a.interrogado]
         if sin:
             a = self._elegir(sin)
@@ -1257,4 +1272,4 @@ class Partida:
         if ald:
             a = self._elegir(ald)
             return (f"Habla otra vez con {a.nombre} o revisa los caminos", (a.x, a.z))
-        return ("Revisa los caminos de entrada", self.entrada_cercana())
+        return buscar("Revisa los caminos de entrada")
