@@ -115,6 +115,7 @@ _log = False
 _archivos = {}           # ruta relativa -> [rutas de archivo]
 _sonidos = {}            # ruta de archivo -> pygame.mixer.Sound (None si no se pudo cargar)
 _ultimo = {}             # ruta relativa -> última variante elegida
+_ultimo_efecto = {}      # efecto -> ms en que sonó por última vez (evita copias sumadas)
 _canal = {}              # canales reservados: dia, noche, analisis, narrador
 _oyente = [0.0, 0.0, (0.0, 1.0), (-1.0, 0.0)]   # x, z, adelante, derecha
 _musica = {"actual": None, "objetivo": None, "k": 0.0, "duck": 1.0}
@@ -244,6 +245,12 @@ def efecto(clave, pos=None, vol=1.0, pan=None):
     _registro(f"efecto {clave}" + (f" en ({pos[0]:.0f}, {pos[1]:.0f})" if pos else ""))
     if not _activo:
         return
+    # Si varios aldeanos disparan el mismo efecto en el mismo instante (p. ej. todos se convencen a la vez),
+    # las copias se sumarían y sonaría demasiado fuerte: solo suena la primera.
+    ahora = pygame.time.get_ticks()
+    if ahora - _ultimo_efecto.get(clave, -10_000) < 150:
+        return
+    _ultimo_efecto[clave] = ahora
     snd = _sonido("efectos/" + clave)
     if snd is None and clave in ALTERNATIVAS:
         snd = _sonido("efectos/" + ALTERNATIVAS[clave])
