@@ -14,7 +14,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Banderas útiles para pruebas: `--calidad baja|media|alta`, `--rol 1|2`, `--camara 1|2|3`, `--bot 1|2` (juega solo y muestra el resultado), `--captura archivo.png --cuadros N`, `--final 1..4` (ver un final directamente), `--sin-audio`, `--log-audio` (escribe en la terminal cada sonido que el juego pide).
+Banderas útiles para pruebas: `--calidad baja|media|alta`, `--rol 1|2`, `--camara 1|2|3`, `--bot 1|2` (juega solo y muestra el resultado), `--captura archivo.png --cuadros N`, `--final 1..6` (1 comerciante gana, 2 comerciante pierde por tiempo, 3 detective gana, 4 detective pierde por tiempo, 5 y 6 comerciante y detective sin credibilidad: primero su remate y luego el final; `--tfinal s` va directo a ese segundo del final), `--sin-audio`, `--log-audio` (escribe en la terminal cada sonido que el juego pide).
 
 ## La historia y cómo se juega
 
@@ -138,9 +138,10 @@ Hay que escribir: intro del comerciante, intro del detective, un texto breve por
 
 
 ## Análisis de pistas (detective)
-Al llegar a una pista se pulsa **E** y aparece un mini quiz de 3 opciones (teclas **1/2/3**) con tiempo límite según la dificultad. Acertar la desmiente; fallar (o agotar el tiempo) cuesta 1 de 3 puntos de **credibilidad** (una de sus tres velas se apaga) y bloquea esa pista 25 s. Sin credibilidad el detective pierde.
+Al llegar a una pista se pulsa **E** y aparece un mini quiz de 3 opciones (teclas **1/2/3**) con tiempo límite según la dificultad. Acertar la desmiente; fallar (o agotar el tiempo) cuesta 1 de 3 puntos de **credibilidad** (una de sus tres velas se apaga) y bloquea esa pista 25 s. Sin credibilidad el detective pierde. Las preguntas viven en `aldea/guion.py` (`PREGUNTAS`, 4 por tipo de pista) para que Darcy pueda añadir más.
 
-Antes de algunos finales hay un remate de 2,6 s: si el comerciante paga la deuda, su barra de dinero viaja al centro y salta en monedas ("¡DEUDA PAGADA!"); si alguien pierde por credibilidad, su vela viaja al centro y se apaga ("SIN CREDIBILIDAD"). Enter lo adelanta (`_rematar` en `juego.py`, `remate` en `interfaz.py`). Las preguntas viven en `aldea/guion.py` (`PREGUNTAS`, 4 por tipo de pista) para que Darcy pueda añadir más.
+## Remate antes de cada final
+Antes de cada final hay un remate de 2,6 s que deja claro cómo terminó: la barra de dinero (comerciante) o las pistas desmentidas (detective) viajan al centro, llenas y con monedas o chispas si ganaste ("¡DEUDA PAGADA!", "¡CASO RESUELTO!"), o temblando con lo que faltó si se acabó el tiempo ("SE ACABÓ EL TIEMPO"); si alguien pierde por credibilidad, su vela viaja al centro y se apaga ("SIN CREDIBILIDAD"). Enter lo adelanta (`_rematar` en `juego.py`, `remate` en `interfaz.py`). Para verlos: `python main.py --final 1..6`.
 
 ## La ronda de noche (comerciante)
 Cada noche salen chismosos con antorcha (1 en fácil, 2 en normal, 3 en difícil) y cada uno vigila un camino de entrada distinto, entre el anillo dorado, un punto camino adentro y una valla rompible. Su cono de luz se ve en el suelo; las casas y la muralla les tapan la vista. Si te ven, se llena un **?** sobre su cabeza (1,3 s) y los bordes de la pantalla se ponen rojos: es el margen para esconderte o ponerte la **máscara (F)**, que te deja en primera persona viendo solo por sus agujeros, dura 5 s y luego hay que esperar 8 s. Si te reconoce, pierdes 15 de **credibilidad** (en la tarjeta es una vela que se consume); si el detective te desmiente una pista, 34 (tres desmentidas siguen bastando para perder). Con credibilidad 0 el comerciante pierde ("SIN CREDIBILIDAD"). Todo está en `aldea/ronda.py`; la máscara y la credibilidad, en `reglas.py` (`alternar_mascara`, `perder_credibilidad`).

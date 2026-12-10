@@ -52,6 +52,10 @@ LOOKS = {'comerciante': LOOK_COMERCIANTE, 'detective': LOOK_DETECTIVE}
 NOMBRES = ["Tomás", "Pipo", "Bruno", "Marta", "Rosa", "Caleb", "Lucía", "Nando", "Elena", "Julián", "Sofía",
            "Mateo", "Inés", "Pedro", "Clara", "Hugo"]
 PERSONALIDADES_ORDEN = ["miedoso", "bromista", "valiente", "chismoso", "normal"] * 2
+# --final N (pruebas): rol, cómo termina y por qué
+FINALES_PRUEBA = {1: ('comerciante', 'gano', 'deuda_pagada'), 2: ('comerciante', 'perdio', 'tiempo'),
+                  3: ('detective', 'gano', 'caso_resuelto'), 4: ('detective', 'perdio', 'tiempo'),
+                  5: ('comerciante', 'perdio', 'credibilidad_comerciante'), 6: ('detective', 'perdio', 'credibilidad')}
 ROPAS = [(0.45, 0.72, 0.45), (0.85, 0.25, 0.25), (0.50, 0.35, 0.25), (0.62, 0.35, 0.70), (0.55, 0.55, 0.60),
          (0.80, 0.75, 0.55), (0.30, 0.55, 0.75), (0.78, 0.55, 0.30), (0.40, 0.65, 0.65), (0.75, 0.40, 0.55)]
 PELOS = [(0.85, 0.70, 0.30), (0.35, 0.20, 0.10), (0.10, 0.08, 0.07), (0.20, 0.10, 0.06), (0.82, 0.82, 0.84),
@@ -130,16 +134,27 @@ class Juego:
             if 'x' in args:
                 self.partida.jugador.x, self.partida.jugador.z = args['x'], args['z']
         if args.get('final'):
-            self.nueva_partida('comerciante' if args['final'] < 3 else 'detective')
-            self.partida.terminar('gano' if int(args['final']) in (1, 3) else 'perdio',
-                                  {1: 'deuda_pagada', 2: 'tiempo', 3: 'caso_resuelto', 4: 'tiempo'}[int(args['final'])])
-            self.partida.tiempo_final = args.get('tfinal', 12.0)
+            rol, fase, razon = FINALES_PRUEBA[int(args['final'])]
+            self.nueva_partida(rol)
+            p = self.partida
+            if razon == 'deuda_pagada':                 # lo que muestra el remate antes del final
+                p.dinero = reglas.DEUDA + 12
+            elif razon == 'caso_resuelto':
+                p.desmentidas = 3
+            elif razon == 'tiempo':
+                p.dinero, p.desmentidas = (140, 0) if rol == 'comerciante' else (0, 1)
+            else:
+                p.credibilidad = 0
+            p.terminar(fase, razon)
+            p.tiempo_final = args.get('tfinal', 12.0)
             self.estado = 'jugando'
-            self.intro, self.partida.intro = None, False
+            self.intro, p.intro = None, False
             audio.callar_narrador(0)
-            self._iniciar_final()
-            if self.final:
-                self.final.adelantar(self.partida.tiempo_final)
+            # primero el remate y luego el final desde el principio; con --tfinal, directo a ese segundo del final
+            if 'tfinal' in args:
+                self._iniciar_final()
+                if self.final:
+                    self.final.adelantar(p.tiempo_final)
 
     # ------------------------------------------------------------------ partida
     def _preparar_vendedores(self):
@@ -569,21 +584,23 @@ class Juego:
     REMATE = 2.6        # segundos del momento antes del final
 
     def _rematar(self, p, dt):
-        """Antes del final, un momento que se note: si el comerciante pagó la deuda, su barra de dinero viaja al
-        centro y salta en monedas; si alguien se quedó sin credibilidad, su vela viaja al centro y se apaga.
-        Después empieza el final (que abre desde negro). Enter, espacio o E lo adelantan."""
+        """Antes de cada final, un momento corto que deja claro cómo terminó: la barra de dinero o las pistas
+        desmentidas viajan al centro (llenas si ganaste, con lo que faltó si se acabó el tiempo), o la vela se
+        apaga si te quedaste sin credibilidad. Después empieza el final (que abre desde negro). Enter, espacio o E
+        lo adelantan."""
         if self.remate is None:
-            tipo = ('deuda' if p.rol == 'comerciante' and p.razon_clave == 'deuda_pagada' else
-                    'credibilidad' if p.razon_clave in ('credibilidad', 'credibilidad_comerciante') else None)
-            if tipo is None or 'final' in self.args:
-                self._iniciar_final()
-                return
+            if p.razon_clave in ('credibilidad', 'credibilidad_comerciante'):
+                tipo = 'credibilidad'
+            elif p.rol == 'comerciante':
+                tipo = 'deuda' if p.fase == 'gano' else 'deuda_falta'
+            else:
+                tipo = 'caso' if p.fase == 'gano' else 'caso_falta'
             self.remate = dict(tipo=tipo, t=0.0, sono=False)
         r = self.remate
         r['t'] += dt
-        if not r['sono'] and r['t'] >= (0.45 if r['tipo'] == 'deuda' else 0.9):
+        if not r['sono'] and r['t'] >= (0.9 if r['tipo'] == 'credibilidad' else 0.45):
             r['sono'] = True
-            audio.efecto('venta' if r['tipo'] == 'deuda' else 'pista_perdida')
+            audio.efecto({'deuda': 'venta', 'caso': 'desmentida'}.get(r['tipo'], 'pista_perdida'))
         if r['t'] >= self.REMATE:
             self._iniciar_final()
 
@@ -1148,8 +1165,11 @@ class Juego:
 
 def leer_argumentos(argv):
     """Banderas de prueba: --captura f.png --hora h --yaw g --dist m --pitch g --x m --z m
-    --camara 1|2|3 --rol 1|2 --final 1..4 --bot 1|2 --sin-audio --log-audio (muestra cada sonido)
-    --intro s (la intro animada del rol en el segundo s)"""
+    --camara 1|2|3 --rol 1|2 --final 1..6 --bot 1|2 --sin-audio --log-audio (muestra cada sonido)
+    --intro s (la intro animada del rol en el segundo s)
+    --final: 1 comerciante gana · 2 comerciante pierde (tiempo) · 3 detective gana · 4 detective pierde (tiempo)
+    · 5 comerciante sin credibilidad · 6 detective sin credibilidad. Antes de cada final se ve su remate;
+    --tfinal s se lo salta y va directo a ese segundo del final."""
     args, i = {}, 0
     while i < len(argv):
         clave = argv[i]

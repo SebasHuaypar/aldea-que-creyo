@@ -911,47 +911,98 @@ class Interfaz:
 
     # ------------------------------------------------------------------ el remate, antes del final
     def remate(self, partida, r, dur):
-        """Antes del final, lo que decidió la partida viaja de su tarjeta al centro. Deuda pagada: la barra de
-        dinero llega, se llena y salta en monedas. Sin credibilidad: llega la vela y se le apaga la última llama.
-        Termina en negro (el final abre desde negro)."""
+        """Antes de cada final, lo que decidió la partida viaja de su tarjeta al centro: la barra de dinero del
+        comerciante o las pistas desmentidas del detective (llenas si ganó; si se acabó el tiempo, con lo que
+        faltó), o la vela si se quedó sin credibilidad. Es rápido y termina en negro (el final abre desde negro)."""
         t = r["t"]
         rect(0, 0, ANCHO, ALTO, (0.02, 0.02, 0.04, 0.62 * _suave01(t / 0.35)))
-        if r["tipo"] == "deuda":
-            self._remate_deuda(partida, t)
-        else:
+        if r["tipo"] == "credibilidad":
             self._remate_vela(partida, t)
+        else:
+            self._remate_panel(partida, t, r["tipo"])
         negro = (t - (dur - 0.55)) / 0.55
         if negro > 0:
             rect(0, 0, ANCHO, ALTO, (0, 0, 0, _suave01(negro)))
 
-    def _remate_deuda(self, partida, t):
+    def _remate_panel(self, partida, t, tipo):
+        """Deuda (comerciante) o pistas desmentidas (detective): la tarjeta viaja al centro con un pequeño rebote.
+        Si ganó, la barra se llena, brilla y salta en monedas o chispas; si se acabó el tiempo, la tarjeta tiembla
+        y lo que faltó parpadea en rojo."""
+        mer = partida.rol == "comerciante"
+        gano = tipo in ("deuda", "caso")
         k = _rebote(t / 0.45)                         # de la tarjeta de arriba a la izquierda al centro
-        de, a = (16.0, 12.0, 290.0, 96.0), (ANCHO / 2 - 300.0, ALTO / 2 - 40.0, 600.0, 128.0)
+        de, a = (16.0, 12.0, 290.0, 96.0 if mer else 90.0), (ANCHO / 2 - 300.0, ALTO / 2 - 40.0, 600.0, 128.0)
         x, y, w, h = (u + (v - u) * k for u, v in zip(de, a))
         llego = t >= 0.45
-        brillo = max(0.0, 1.0 - (t - 0.45) / 0.6) if llego else 0.0
-        oro = (1.0, 0.82, 0.4)
-        tarjeta(x, y, w, h, 18, borde=(*oro, 0.35 + 0.6 * brillo))
+        u = t - 0.45
+        if llego and not gano and u < 0.35:          # no alcanzó: la tarjeta tiembla
+            x += 9.0 * math.sin(u * 60.0) * (1 - u / 0.35)
+        rojo = (1.0, 0.4, 0.33)
+        tema = ((1.0, 0.82, 0.4) if mer else (0.5, 0.85, 1.0)) if gano else rojo
+        brillo = max(0.0, 1.0 - u / 0.6) if llego else 0.0
+        tarjeta(x, y, w, h, 18, borde=(*tema, 0.35 + 0.6 * brillo))
         bx, by, bw, bh = x + 0.05 * w, y + 0.66 * h, 0.9 * w, max(6.0, 0.1 * h)
-        rrect(bx, by, bw, bh, bh / 2, (*oro, 1))
-        if llego and t < 0.95:                       # un brillo recorre la barra llena
-            u = (t - 0.45) / 0.5
-            sx = bx + bw * u
-            rect(max(bx, sx - 50), by, min(50.0, sx - bx), bh, (1, 1, 1, 0.6 * (1 - u)))
+        parpadeo = 0.35 + 0.35 * abs(math.sin(u * 9.0)) if llego and not gano else 0.0
+        if mer:
+            frac = min(1.0, partida.dinero / reglas.DEUDA)
+            rrect(bx, by, bw, bh, bh / 2, (*rojo, parpadeo) if parpadeo else (1, 1, 1, 0.1))
+            if frac > 0:
+                rrect(bx, by, max(bh, bw * frac), bh, bh / 2, (1.0, 0.82, 0.4, 1))
+            etq, valor, total = "DEUDA", f"${partida.dinero}", f"/ ${reglas.DEUDA}"
+        else:
+            seg = (bw - 16) / 3
+            for i in range(3):
+                sx = bx + i * (seg + 8)
+                if i < partida.desmentidas:
+                    rrect(sx, by, seg, bh, bh / 2, (0.5, 0.85, 1.0, 1))
+                else:
+                    rrect(sx, by, seg, bh, bh / 2, (*rojo, parpadeo) if parpadeo else (1, 1, 1, 0.1))
+            etq, valor, total = "PISTAS DESMENTIDAS", f"{partida.desmentidas}", "/ 3"
+        if llego and gano and u < 0.5:               # un brillo recorre lo logrado
+            sx = bx + bw * u / 0.5
+            rect(max(bx, sx - 50), by, min(50.0, sx - bx), bh, (1, 1, 1, 0.6 * (1 - u / 0.5)))
         visible = _suave01((t - 0.3) / 0.25)
         if visible > 0:
-            monto = f"${partida.dinero}"
-            self.mini.dibujar("DEUDA", x + 0.05 * w, y + 16, (*oro, visible))
-            self.cifra.dibujar(monto, x + 0.05 * w, y + 34, (1, 1, 1, visible))
-            self.medio.dibujar(f"/ ${reglas.DEUDA}", x + 0.05 * w + self.cifra.ancho(monto) + 12, y + 39,
-                               (1, 1, 1, 0.6 * visible))
-        if llego:
-            u = t - 0.45
-            if u < 0.35:
-                rect(0, 0, ANCHO, ALTO, (1.0, 0.88, 0.55, 0.4 * (1 - u / 0.35)))     # destello
-            self._monedas(bx + bw, by + bh / 2, u)
-            s = 1.0 + 0.5 * max(0.0, 1 - u / 0.22)
-            self._texto_escalado(self.grande, "¡DEUDA PAGADA!", ANCHO / 2, y - 46, s, (*oro, min(1.0, u / 0.15)))
+            self.mini.dibujar(etq, x + 0.05 * w, y + 16, (*tema, visible))
+            self.cifra.dibujar(valor, x + 0.05 * w, y + 34, (1, 1, 1, visible))
+            self.medio.dibujar(total, x + 0.05 * w + self.cifra.ancho(valor) + 12, y + 39, (1, 1, 1, 0.6 * visible))
+        if not llego:
+            return
+        if u < 0.35:                                  # destello del color del resultado
+            rect(0, 0, ANCHO, ALTO, (*tema, (0.4 if gano else 0.3) * (1 - u / 0.35)))
+        if gano:
+            if mer:
+                self._monedas(bx + bw, by + bh / 2, u)
+            else:
+                self._chispas(x + w / 2, by + bh / 2, u)
+            titulo = "¡DEUDA PAGADA!" if mer else "¡CASO RESUELTO!"
+        else:
+            titulo = "SE ACABÓ EL TIEMPO"
+            falta = (f"Faltaron ${max(0, reglas.DEUDA - partida.dinero)} para pagar la deuda" if mer else
+                     f"Faltaron {max(0, 3 - partida.desmentidas)} pistas por desmentir: la aldea cree en la Bestia")
+            self.chico.centrado(falta, ANCHO / 2, y + h + 18, (1, 0.85, 0.8, 0.9 * min(1.0, u / 0.3)))
+        s = 1.0 + 0.5 * max(0.0, 1 - u / 0.22)
+        self._texto_escalado(self.grande, titulo, ANCHO / 2, y - 46, s, (*tema, min(1.0, u / 0.15)))
+
+    def _chispas(self, sx, sy, u):
+        """Chispas celestes (rombos que giran) que salen de las pistas desmentidas."""
+        if u > 1.5:
+            return
+        alfa = max(0.0, 1.0 - max(0.0, u - 0.8) / 0.7)
+        glDisable(GL_TEXTURE_2D)
+        for i in range(30):
+            ang = 2 * math.pi * _azar(i, 5)
+            v = 170.0 + 320.0 * _azar(i, 6)
+            x = sx + math.cos(ang) * v * u
+            y = sy + math.sin(ang) * v * u * 0.6 + 140.0 * u * u
+            r = (4.0 + 5.0 * _azar(i, 7)) * (1 - 0.4 * u)
+            giro = u * 6.0 + i
+            glColor4f(0.75, 0.93, 1.0, alfa)
+            glBegin(GL_TRIANGLE_FAN)
+            for kk in range(4):
+                a = giro + kk * math.pi / 2
+                glVertex2f(x + math.cos(a) * r, y + math.sin(a) * r * 1.4)
+            glEnd()
 
     def _monedas(self, sx, sy, u):
         """Monedas que saltan desde la punta de la barra y caen girando."""
