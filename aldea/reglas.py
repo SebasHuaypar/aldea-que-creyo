@@ -17,6 +17,8 @@ MODELO_RECURSO = {"troncos": "recurso_troncos", "huesos": "recurso_huesos", "bar
 RECETAS = {"huella": {"barro": 1, "troncos": 1}, "ofrenda": {"huesos": 1, "troncos": 1},
            "destrozo": {"troncos": 2}}
 UNA = {"huella": "una huella", "ofrenda": "una ofrenda de huesos", "destrozo": "un destrozo"}
+OTRA = {"huella": "otra huella", "ofrenda": "otra ofrenda de huesos", "destrozo": "otro destrozo"}
+TANDAS = 2      # de noche la guía pide las 3 trampas distintas y, cuando están, otras 3 (una 2.ª tanda)
 INSUMOS = ("troncos", "huesos", "barro")
 # Dónde sale cada insumo (los puntos exactos cambian cada partida): (nombre de la zona, x0, x1, z0, z1)
 ZONAS_TRONCOS = (("el bosque del oeste", -54, -43, -18, 22), ("el bosque del este", 43, 54, -14, 26),
@@ -451,10 +453,23 @@ class Partida:
         return q
 
     # ------------------------------------------------------------------ lo que se muestra en el panel lateral
+    def _cuenta_tipos(self):
+        cuenta = {t: 0 for t in TIPOS}
+        for q in self.activas():
+            cuenta[q.tipo] += 1
+        return cuenta
+
+    def tanda(self):
+        """Qué tanda de trampas toca: la 1.ª hasta tener las 3 distintas puestas; después una 2.ª (otras 3), para que
+        más aldeanos las vean y quede respaldo si el detective desmiente alguna."""
+        return min(TANDAS, min(self._cuenta_tipos().values()) + 1)
+
     def plan_noche(self):
-        """(trampas que faltan, [(insumo, tengo, necesito)]) para tener las 3 pistas distintas esta noche."""
-        vivas = {q.tipo for q in self.activas()}
-        faltan = [t for t in TIPOS if t not in vivas]
+        """(trampas que faltan en esta tanda, [(insumo, tengo, necesito)]). Un destrozo de la 2.ª tanda solo se
+        pide si queda alguna valla por romper junto a los caminos."""
+        cuenta, tanda = self._cuenta_tipos(), self.tanda()
+        faltan = [t for t in TIPOS if cuenta[t] < tanda and
+                  not (t == "destrozo" and cuenta[t] >= 1 and not self.tramos_libres(solo_junto=True))]
         nec = {}
         for t in faltan:
             for k, v in RECETAS[t].items():
@@ -718,6 +733,7 @@ class Partida:
                     self.aviso("El destrozo se hace en una valla: acércate a una de las marcadas en rojo.", 3.5,
                                (1, 0.6, 0.6))
                 return
+        tanda_antes = self.tanda()
         for k, v in receta.items():
             self.inv[k] -= v
         if tramo:
@@ -730,6 +746,9 @@ class Partida:
         audio.efecto("fabricar_aullido" if tipo == "ofrenda" else f"fabricar_{tipo}")
         self._protagonista("comerciante_coloca")
         self.aviso(f"Colocaste una pista falsa: {tipo}", 2.5, (0.9, 0.8, 1.0))
+        if self.tanda() > tanda_antes:
+            self.aviso("¡Las 3 trampas puestas! Ahora una 2.ª tanda: más aldeanos las verán y te cubre si el detective "
+                       "desmiente una.", 5.0, (1.0, 0.85, 0.5))
 
     def comprar_botas(self):
         if self.rol == "comerciante" and not self.botas and self.dinero >= 40 and self.fase == "jugando":
@@ -1318,6 +1337,14 @@ class Partida:
         j = self.jugador
         return min(self.mundo.entradas, key=lambda e: (e[0] - j.x) ** 2 + (e[1] - j.z) ** 2)
 
+    def entrada_para_trampa(self):
+        """El anillo dorado más cercano que todavía no tiene una trampa al lado (así se reparten por los caminos);
+        si todos tienen, el más cercano."""
+        j = self.jugador
+        vivas = self.activas()
+        libres = [e for e in self.mundo.entradas if not any((q.x - e[0]) ** 2 + (q.z - e[1]) ** 2 < 36 for q in vivas)]
+        return min(libres or self.mundo.entradas, key=lambda e: (e[0] - j.x) ** 2 + (e[1] - j.z) ** 2)
+
     def paso_guia(self, destino):
         """Si entre el jugador y el destino hay una muralla o una valla, (x, z, qué hacer) del primer punto del
         rodeo (ver guia.py): ahí apuntan las flechas. Si se puede ir derecho, None."""
@@ -1373,10 +1400,10 @@ class Partida:
                 a = self._elegir(listos)
                 return (f"Véndele un amuleto a {a.nombre} (E)  ·  ${self.precio(a)}", (a.x, a.z))
             inv = self.inv
-            vivas = {q.tipo for q in self.activas()}
-            e = self.entrada_cercana()
+            e = self.entrada_para_trampa()             # repartir las trampas por los caminos
             tecla = {"huella": "Z", "ofrenda": "X", "destrozo": "V"}
-            faltan = [t for t in TIPOS if t not in vivas]
+            faltan = self.plan_noche()[0]
+            nombre = OTRA if self.tanda() > 1 else UNA
 
             def recoger():
                 """El insumo que falta para las pistas de esta noche, el más cercano."""
@@ -1385,8 +1412,9 @@ class Partida:
                     return None
                 r = self._elegir([x for x in self.recursos if x.activo and x.tipo in cortos])
                 tipo = r.tipo if r else cortos[0]
-                return (f"Recoge {tipo} (E) en {r.zona if r else LUGAR_INSUMO[tipo]}",
-                        (r.x, r.z) if r else None)
+                lugar = r.zona if r else LUGAR_INSUMO[tipo]
+                en = "en " if lugar.startswith(("el ", "la ")) else ""      # «junto al pozo», «detrás de una casa»
+                return (f"Recoge {tipo} (E) {en}{lugar}", (r.x, r.z) if r else None)
             if fase == "noche":
                 opciones = []
                 for t in faltan:
@@ -1395,9 +1423,10 @@ class Partida:
                     if t == "destrozo":
                         tr = self.tramo_sugerido()
                         if tr:
-                            opciones.append(((tr["x"], tr["z"]), "Rompe la valla marcada en rojo (V)"))
+                            opciones.append(((tr["x"], tr["z"]), "Rompe otra valla marcada en rojo (V)" if nombre is OTRA
+                                             else "Rompe la valla marcada en rojo (V)"))
                     else:
-                        opciones.append((e, f"Deja {UNA[t]} ({tecla[t]}) en un anillo dorado"))
+                        opciones.append((e, f"Deja {nombre[t]} ({tecla[t]}) en un anillo dorado"))
                 if opciones:
                     destino, texto = min(opciones, key=lambda o: (o[0][0] - j.x) ** 2 + (o[0][1] - j.z) ** 2)
                     return texto, destino

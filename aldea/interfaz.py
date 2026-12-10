@@ -1187,7 +1187,7 @@ class Interfaz:
         w = 236
         panel(x0, y0, w, 34 + 3 * 40, acento, 0.9)
         icono_fase("noche", x0 + 14, y0 + 13, 6)
-        self.chico.dibujar("TRAMPAS", x0 + 28, y0 + 4, (*acento, 1))
+        self.chico.dibujar("TRAMPAS" if partida.tanda() == 1 else "TRAMPAS · 2.ª TANDA", x0 + 28, y0 + 4, (*acento, 1))
         y = y0 + 30
         for letra, tipo in TECLA_PISTA:
             puesta = tipo not in faltan
