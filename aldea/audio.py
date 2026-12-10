@@ -121,6 +121,7 @@ _analisis = [False]
 _cola_narrador = []
 _pendientes = []         # [segundos, función]: voces que esperan su turno
 _voz_de = {}             # id(aldeano) -> (canal, sonido)
+_otras_voces = []        # (canal, sonido) de protagonistas y vendedores que están sonando
 _espera = {}             # clave -> segundos hasta poder repetir (frases de protagonistas)
 _reloj = {"aullido": 20.0, "pregon": 5.0}
 
@@ -258,6 +259,9 @@ def decir(aldeano, clave, retraso=0.0):
     if retraso > 0:
         _pendientes.append([retraso, lambda: decir(aldeano, clave)])
         return
+    if _narrador_habla():           # mientras habla el narrador, el aldeano solo muestra su burbuja
+        _registro(f"voz {aldeano.nombre}: {clave} (callada: habla el narrador)")
+        return
     _registro(f"voz {aldeano.nombre} ({aldeano.personalidad}, {genero}): {clave}")
     for rel in (f"{genero}_{aldeano.personalidad}_{clave}", f"{genero}_{clave}", clave):
         snd = _sonido("voces/aldeanos/" + rel)
@@ -276,6 +280,28 @@ def decir(aldeano, clave, retraso=0.0):
         _voz_de[id(aldeano)] = (ch, snd)
 
 
+def _narrador_habla():
+    """True mientras el narrador dice una línea o tiene otra en cola: nadie más habla encima."""
+    return _activo and (_canal["narrador"].get_busy() or bool(_cola_narrador))
+
+
+def _anotar(ch, snd):
+    """Recuerda una voz de protagonista o vendedor que empezó a sonar, para poder callarla."""
+    _otras_voces[:] = [(c, s) for c, s in _otras_voces if c.get_busy() and c.get_sound() is s]
+    if ch is not None:
+        _otras_voces.append((ch, snd))
+
+
+def _callar_voces(ms=250):
+    """Apaga con un fundido corto a los aldeanos, vendedores y protagonistas que estén hablando
+    (solo si su canal sigue con esa voz: los canales se reutilizan para otros sonidos)."""
+    for ch, snd in list(_voz_de.values()) + _otras_voces:
+        if ch.get_busy() and ch.get_sound() is snd:
+            ch.fadeout(ms)
+    _voz_de.clear()
+    _otras_voces.clear()
+
+
 def narrar(clave, encolar=False):
     """Voz del narrador (voces/narrador/<clave>). encolar=True espera a que termine la línea anterior."""
     _registro(f"narrador {clave}")
@@ -289,6 +315,7 @@ def narrar(clave, encolar=False):
         _cola_narrador.append(snd)
         return
     _cola_narrador.clear()
+    _callar_voces()                  # el narrador se oye solo: los demás diálogos se callan
     ch.play(snd)
     ch.set_volume(A.vol_voces, A.vol_voces)
 
@@ -304,12 +331,15 @@ def protagonista(clave, espera=6.0):
     `espera` s. Devuelve True si se dijo (para mostrar el subtítulo)."""
     if _espera.get(clave, 0.0) > 0:
         return False
+    if _narrador_habla():            # no se le habla encima al narrador: la frase (y su subtítulo) se omite
+        _registro(f"protagonista {clave} (callada: habla el narrador)")
+        return False
     _espera[clave] = espera
     _registro(f"protagonista {clave}")
     if _activo:
         snd = _sonido("voces/personajes/" + clave)
         if snd is not None:
-            _reproducir(snd, A.vol_voces)
+            _anotar(_reproducir(snd, A.vol_voces), snd)
     return True
 
 
@@ -355,10 +385,10 @@ def pregones(dt, vendedores, de_dia):
         return
     v = random.choice(cerca)
     _registro(f"pregón {v.puesto}")
-    if _activo:
+    if _activo and not _narrador_habla():
         snd = _sonido("voces/vendedores/" + v.puesto)
         if snd is not None:
-            _reproducir(snd, A.vol_voces * 0.8, pos=(v.x, v.z))
+            _anotar(_reproducir(snd, A.vol_voces * 0.8, pos=(v.x, v.z)), snd)
 
 
 def actualizar(dt, jugando=False, hora=0.0, analizando=False):
@@ -377,6 +407,7 @@ def actualizar(dt, jugando=False, hora=0.0, analizando=False):
         p[1]()
     nar = _canal["narrador"]
     if _cola_narrador and not nar.get_busy():
+        _callar_voces()
         nar.play(_cola_narrador.pop(0))
     nar.set_volume(A.vol_voces, A.vol_voces)          # así un cambio de volumen se nota al instante
     _actualizar_musica(dt, nar.get_busy())
