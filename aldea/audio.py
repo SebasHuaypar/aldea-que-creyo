@@ -172,6 +172,21 @@ def duracion(rel):
     return None
 
 
+def _nivelar(snd, rms_meta=5600.0, pico_max=30000.0):
+    """Sube una voz grabada demasiado baja (p. ej. los pensamientos susurrados) al nivel de las demás voces."""
+    try:
+        import numpy as np
+        datos = pygame.sndarray.array(snd)
+        f = datos.astype(np.float32)
+        rms = float(np.sqrt((f ** 2).mean())) or 1.0
+        ganancia = min(rms_meta / rms, pico_max / max(1.0, float(np.abs(f).max())))
+        if ganancia < 1.3:
+            return snd
+        return pygame.sndarray.make_sound(np.clip(f * ganancia, -32767, 32767).astype(datos.dtype))
+    except Exception:
+        return snd
+
+
 def _sonido(rel):
     """Un Sound para la ruta relativa (sin extensión), eligiendo una variante al azar; None si no hay."""
     rutas = _buscar(rel)
@@ -182,7 +197,7 @@ def _sonido(rel):
     _ultimo[rel] = ruta
     if ruta not in _sonidos:
         try:
-            _sonidos[ruta] = pygame.mixer.Sound(ruta)
+            _sonidos[ruta] = _nivelar(pygame.mixer.Sound(ruta)) if "voces" in ruta else pygame.mixer.Sound(ruta)
         except pygame.error as e:
             print(f"[audio] no se pudo cargar {ruta}: {e}. Revisa con: python -m aldea.audio")
             _sonidos[ruta] = None
