@@ -292,9 +292,16 @@ class Juego:
             elif e.type == pygame.KEYDOWN:
                 self._tecla(e.key)
             elif self.estado == 'menu' and e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
-                if self.tarjeta is not None:
+                s = self.tarjeta
+                if s is not None:
                     audio.efecto('clic')
-                    self.nueva_partida(('comerciante', 'detective')[self.tarjeta])
+                    if s[0] == 'rol':
+                        self.nueva_partida(('comerciante', 'detective')[s[1]])
+                    elif s[0] == 'dif':
+                        A.dificultad = s[1]
+                        A.guardar()
+                    else:
+                        self._tecla(s[1])
             elif self.estado == 'jugando' and e.type == pygame.MOUSEBUTTONDOWN and e.button == 3:
                 self.arrastrando = True
             elif e.type == pygame.MOUSEBUTTONUP and e.button == 3:

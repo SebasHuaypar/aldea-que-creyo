@@ -31,7 +31,7 @@ Personalidades: miedoso (se convence con 1 pista), chismoso (cuenta todo), norma
 
 | Rol | Objetivo | Acciones |
 |---|---|---|
-| **Comerciante** | Reunir $280 antes de terminar la noche 3 | **E** recoge insumos (troncos/huesos/barro). **De noche:** **Z** huella, **X** aullido, **V** destrozo. **De día:** **E** junto a un aldeano le cuenta el chisme de una pista tuya (cuenta como si la hubiera visto, y la repite). **E** junto a un convencido vende amuleto. **E** sobre una pista que el detective analiza la refuerza (1 tronco). **B** botas ($40) |
+| **Comerciante** | Reunir $280 antes de terminar la noche 3 | **E** recoge insumos (troncos/huesos/barro). **De noche:** **Z** huella, **X** ofrenda de huesos, **V** destrozo. **De día:** **E** junto a un aldeano le cuenta el chisme de una pista tuya (cuenta como si la hubiera visto, y la repite). **E** junto a un convencido vende amuleto. **E** sobre una pista que el detective analiza la refuerza (1 tronco). **B** botas ($40) |
 | **Detective** | Desmentir 3 pistas falsas | Recorre los caminos y busca pistas; mantén **E** junto a una pista (8 s) para desmentirla; **E** sobre un aldeano lo interroga y marca la pista que vio (ojo: si el comerciante le contó un chisme, también delata esa pista) |
 
 **Suceso inesperado:** una vez por partida, en la ronda 2 o 3, pasa algo: una **tormenta** (borra una de las pistas menos vistas y oscurece la aldea) o un aldeano **duda** (deja de creer en la Bestia por 40 s). Al terminar hay un resumen con estadísticas y una pantalla de créditos (**C**).
@@ -81,9 +81,9 @@ Finales: comerciante gana → la Bestia aparece sobre la muralla, se revela la v
 - Música: 4/8 listas (menú, mañana, tarde, noche; hechas con Suno, recortadas y niveladas a −18 LUFS).
   **Pendiente:** los 4 finales: `final_comerciante_gana`, `final_comerciante_pierde`, `final_detective_gana`,
   `final_detective_pierde`. Mientras falten, cada final queda sin música (el resto funciona).
-- Efectos: 8/25 listos (pasos en tierra y pasto, aterrizaje, fabricar huella/aullido/destrozo, reforzar,
+- Efectos: 8/25 listos (pasos en tierra y pasto, aterrizaje, fabricar huella/ofrenda de huesos/destrozo, reforzar,
   pista perdida). **Pendientes:** clic, recoger, venta, análisis, desmentida, ambiente día/noche, campanas,
-  aullido lejano, rugido, transición de día, salto, interrogar, botas, convencido, rumor, pasos del acreedor.
+  ofrenda de huesos lejano, rugido, transición de día, salto, interrogar, botas, convencido, rumor, pasos del acreedor.
 - Volumen: hecho (F7/F8/F9 en el menú y en la partida; se guarda en `ajustes.json`).
 - Voces: 70/70 listas (ElevenLabs, una tirada por voz cortada en sus pausas y nivelada a −16 LUFS;
   textos en [docs/voces_elevenlabs.md](docs/voces_elevenlabs.md)).
@@ -105,7 +105,7 @@ Dónde engancharlos (todos en `aldea/reglas.py` salvo indicación):
 | Pasos (tierra/pasto) | `Personaje.mover` en `aldea/personaje.py`, según la animación de caminar |
 | Salto y aterrizaje | `Personaje.saltar` |
 | Recoger insumo | `interactuar` (rama `recurso_cercano`) |
-| Fabricar pista falsa (huella, aullido, destrozo) | `fabricar` (uno por tipo) |
+| Fabricar pista falsa (huella, ofrenda de huesos, destrozo) | `fabricar` (uno por tipo) |
 | Reforzar pista | `interactuar` (rama de pista con progreso) |
 | Análisis del detective (bucle mientras mantiene E) y desmentida lograda | `actualizar` / `_desmentida` |
 | Interrogar | `interrogar` |

@@ -577,12 +577,7 @@ class Interfaz:
         # teclas de fabricación (comerciante): se apagan si faltan insumos
         if mer:
             from . import reglas as R
-            x = 18
-            for letra, tipo in (("Z", "huella"), ("X", "ofrenda"), ("V", "destrozo")):
-                ok = partida.fase_dia() == "noche" and all(partida.inv[k] >= v for k, v in R.RECETAS[tipo].items())
-                self.tecla(letra, x, ALTO - 78, ok)
-                self.chico.dibujar(tipo, x + 40, ALTO - 70, (1, 1, 1, 1) if ok else (0.55, 0.55, 0.55, 1))
-                x += 40 + self.chico.ancho(tipo) + 18
+            x = 18                   # las trampas (Z X V) ya están en el panel lateral
             ok = partida.dinero >= 40 and not partida.botas
             self.tecla("B", x, ALTO - 78, ok)
             self.chico.dibujar("botas $40" if not partida.botas else "botas ✓", x + 40, ALTO - 70,
@@ -884,50 +879,93 @@ class Interfaz:
                      "Desmiéntelas antes de la noche final")),
     )
 
+    DIF_TEXTO = {"facil": "Más materiales, aldeanos crédulos y más tiempo para responder.",
+                 "normal": "La experiencia pensada: ni regalado ni imposible.",
+                 "dificil": "Pocos materiales, rivales rápidos y poco tiempo para pensar."}
+    DIF_COLOR = {"facil": (0.5, 1.0, 0.6), "normal": (1.0, 0.85, 0.45), "dificil": (1.0, 0.45, 0.4)}
+
     @staticmethod
     def rect_tarjeta(i):
-        return ANCHO / 2 - 460 + i * 480, 235, 440, 270
+        return ANCHO / 2 - 450 + i * 470, 262, 430, 250
+
+    @staticmethod
+    def _dentro(raton, x, y, w, h):
+        return raton is not None and x <= raton[0] <= x + w and y <= raton[1] <= y + h
+
+    def _chip(self, raton, x, y, tecla, nombre, valor, w=None):
+        """Botón pequeño de ajuste: tecla, nombre y valor. Devuelve (ancho, encima)."""
+        txt = f"{nombre}  {valor}" if valor else nombre
+        w = w or self.chico.ancho(txt) + 64
+        sobre = self._dentro(raton, x, y, w, 34)
+        rect(x, y, w, 34, (1, 1, 1, 0.14 if sobre else 0.06))
+        rect(x, y + 33, w, 1, (1, 0.85, 0.5, 0.8 if sobre else 0.25))
+        self.chico.dibujar(tecla, x + 10, y + 8, (1, 0.85, 0.5, 1))
+        self.chico.dibujar(txt, x + 14 + self.chico.ancho(tecla) + 10, y + 8, (1, 1, 1, 1 if sobre else 0.85))
+        return w, sobre
 
     def menu(self, t, raton=None):
-        """Menú principal. Devuelve el índice de la tarjeta bajo el ratón (o None)."""
-        rect(0, 0, ANCHO, 210, (0, 0, 0, 0.55))
-        rect(0, ALTO - 190, ANCHO, 190, (0, 0, 0, 0.6))
-        self.grande.centrado("La Aldea Que Creyó", ANCHO / 2, 50, (1, 0.9, 0.6, 1))
-        self.medio.centrado("El precio de una mentira", ANCHO / 2, 122, (1, 1, 1, 0.9))
-        self.chico.centrado("Un rumor repetido por tres personas se vuelve verdad. La Bestia no existe.",
-                            ANCHO / 2, 160, (0.85, 0.85, 0.85, 1))
-        dd = reglas.dif()
-        colores = {"facil": (0.5, 1.0, 0.6), "normal": (1.0, 0.9, 0.5), "dificil": (1.0, 0.45, 0.4)}
-        self.medio.centrado(f"Dificultad: {dd['nombre'].upper()}   (F4 para cambiar)", ANCHO / 2, 188,
-                            (*colores[A.dificultad], 1))
+        """Menú principal. Devuelve lo que está bajo el ratón: ('rol', i), ('dif', clave), ('tecla', código) o None."""
         sobre = None
+        rect(0, 0, ANCHO, ALTO, (0, 0, 0, 0.35))
+        rect(0, 0, ANCHO, 250, (0, 0, 0, 0.35))
+        self.grande.centrado("La Aldea Que Creyó", ANCHO / 2, 34, (1, 0.9, 0.6, 1))
+        self.medio.centrado("El precio de una mentira", ANCHO / 2, 104, (1, 1, 1, 0.85))
+        # selector de dificultad (control segmentado)
+        self.chico.centrado("DIFICULTAD", ANCHO / 2, 146, (1, 1, 1, 0.5))
+        ws, x0 = 150, ANCHO / 2 - 225
+        for i, clave in enumerate(("facil", "normal", "dificil")):
+            x = x0 + i * ws
+            col = self.DIF_COLOR[clave]
+            act = A.dificultad == clave
+            enc = self._dentro(raton, x, 170, ws - 6, 40)
+            if enc:
+                sobre = ("dif", clave)
+            rect(x, 170, ws - 6, 40, (*col, 0.85) if act else (1, 1, 1, 0.14 if enc else 0.06))
+            if not act:
+                rect(x, 209, ws - 6, 1, (*col, 0.6))
+            self.medio.centrado(reglas.DIFICULTADES[clave]["nombre"], x + (ws - 6) / 2, 176,
+                                (0.06, 0.06, 0.08, 1) if act else (*col, 1))
+        self.chico.centrado(self.DIF_TEXTO[A.dificultad] + "   (F4)", ANCHO / 2, 220, (1, 1, 1, 0.7))
+        # roles
         for i, c in enumerate(self.TARJETAS):
             x, y, w, h = self.rect_tarjeta(i)
-            hover = raton is not None and x <= raton[0] <= x + w and y <= raton[1] <= y + h
+            hover = self._dentro(raton, x, y, w, h)
             if hover:
-                sobre = i
+                sobre = ("rol", i)
             col = c["color"]
-            salto = -6 if hover else 0
-            y += salto
-            rect(x - 3, y - 3, w + 6, h + 6, (*col, 0.9 if hover else 0.35))
-            rect(x, y, w, h, (0.05, 0.05, 0.08, 0.93))
-            rect(x, y, w, 62, (*col, 0.25 if not hover else 0.45))
-            self.grande.centrado(c["tecla"], x + 38, y - 2, (*col, 0.9))
-            self.medio.centrado(c["titulo"], x + w / 2 + 14, y + 16, (*col, 1))
-            self.medio.centrado(c["gancho"], x + w / 2, y + 82, (1, 1, 1, 1))
+            y += -6 if hover else 0
+            rect(x - 2, y - 2, w + 4, h + 4, (*col, 0.85 if hover else 0.25))
+            rect(x, y, w, h, (0.05, 0.05, 0.08, 0.94))
+            rect(x, y, 6, h, (*col, 1))
+            self.chico.dibujar(f"{c['tecla']}", x + w - 34, y + 18, (*col, 0.8))
+            self.medio.dibujar(c["titulo"], x + 30, y + 16, (*col, 1))
+            self.chico.dibujar(c["gancho"], x + 30, y + 52, (1, 1, 1, 0.95))
+            rect(x + 30, y + 84, w - 60, 1, (1, 1, 1, 0.1))
             for k, p in enumerate(c["puntos"]):
-                self.chico.centrado("·  " + p, x + w / 2, y + 140 + k * 26, (0.85, 0.88, 0.9, 1))
-            self.medio.centrado("JUGAR" if hover else "clic o pulsa " + c["tecla"], x + w / 2, y + h - 44,
-                                (*col, 1.0 if hover else 0.55 + 0.25 * math.sin(t * 3)))
-        w, h = A.tamano
-        pct = lambda v: f"{round(v * 100)} %"
-        self.chico.centrado(f"F5 Calidad: {A.calidad.upper()}   ·   F6 Resolución: {w}x{h}   ·   "
-                            f"F11 Pantalla completa: {'sí' if A.pantalla_completa else 'no'}   ·   F10 Visión: {A.fov}°",
-                            ANCHO / 2, ALTO - 96, (1, 0.95, 0.7, 0.95))
-        self.chico.centrado(f"Volumen   F7 música {pct(A.vol_musica)}   ·   F8 efectos {pct(A.vol_efectos)}   ·   "
-                            f"F9 voces {pct(A.vol_voces)}", ANCHO / 2, ALTO - 72, (0.75, 0.95, 1, 0.95))
-        self.chico.centrado("C créditos   ·   F11 y F6 reinician el juego para aplicarse   ·   Q o Esc: salir",
-                            ANCHO / 2, ALTO - 44, (0.7, 0.7, 0.7, 1))
+                circulo(x + 36, y + 110 + k * 30, 3, (*col, 0.9))
+                self.chico.dibujar(p, x + 50, y + 100 + k * 30, (0.85, 0.88, 0.92, 1))
+            bx, by, bw = x + 30, y + h - 56, w - 60
+            rect(bx, by, bw, 38, (*col, 0.95 if hover else 0.18))
+            self.medio.centrado("JUGAR", bx + bw / 2, by + 5, (0.06, 0.06, 0.08, 1) if hover else (*col, 1))
+        # ajustes: una fila de botones (clic o su tecla)
+        import pygame
+        pct = lambda v: f"{round(v * 100)}%"
+        w_, h_ = A.tamano
+        chips = [(pygame.K_F5, "F5", "Calidad", A.calidad), (pygame.K_F10, "F10", "Visión", f"{A.fov}°"),
+                 (pygame.K_F6, "F6", "Resolución", f"{w_}x{h_}"),
+                 (pygame.K_F11, "F11", "Pantalla completa", "sí" if A.pantalla_completa else "no")]
+        chips2 = [(pygame.K_F7, "F7", "Música", pct(A.vol_musica)), (pygame.K_F8, "F8", "Efectos", pct(A.vol_efectos)),
+                  (pygame.K_F9, "F9", "Voces", pct(A.vol_voces)), (pygame.K_c, "C", "Créditos", ""),
+                  (pygame.K_q, "Q", "Salir", "")]
+        for fila, y in ((chips, ALTO - 150), (chips2, ALTO - 104)):
+            anchos = [self.chico.ancho(f"{n}  {v}" if v else n) + self.chico.ancho(tk) + 44 for _, tk, n, v in fila]
+            x = ANCHO / 2 - (sum(anchos) + 12 * (len(fila) - 1)) / 2
+            for (cod, tk, n, v), wch in zip(fila, anchos):
+                _, enc = self._chip(raton, x, y, tk, n, v, wch)
+                if enc:
+                    sobre = ("tecla", cod)
+                x += wch + 12
+        self.chico.centrado("F6 y F11 reinician el juego para aplicarse", ANCHO / 2, ALTO - 52, (1, 1, 1, 0.4))
         return sobre
 
     def pausa(self, t):

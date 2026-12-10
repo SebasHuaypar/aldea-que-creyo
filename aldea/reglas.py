@@ -108,6 +108,8 @@ class Aldeano(Personaje):
         self.convencido = False
         self.compras = 0
         self.enfriamiento = 0.0
+        self.oidas = set()          # pistas que solo conoce de oídas (chisme del comerciante)
+        self.compra_ronda = 0       # ronda de su última compra: un amuleto por día
         self.burbuja = ("", 0.0)
         self.interrogado = False
         # rutina
@@ -451,7 +453,8 @@ class Partida:
                 and any(q.id not in a.vistas_ids for q in vivas)]
 
     def clientes_listos(self):
-        return [a for a in self.visibles() if a.convencido and a.compras < 3 and a.enfriamiento <= 0
+        return [a for a in self.visibles() if a.convencido and a.compras < 3 and a.enfriamiento <= 0 and a.compra_ronda != self.ronda
+                and self.fase_dia() not in ("noche", "manana")
                 and PERSONALIDADES[a.personalidad]["compra"]]
 
     def precio_estimado(self):
@@ -491,7 +494,9 @@ class Partida:
         if a.duda_t > 0:
             a.convencido = False
             return
-        a.convencido = len(self.vistas_de(a)) >= self._umbral(a)
+        propias = {p.id for p in self.pistas if p.id in a.vistas_ids and p.id not in a.oidas and not p.falsa}
+        # el chisme ayuda, pero nadie cree solo por lo que le contaron: tiene que haber visto al menos una pista
+        a.convencido = len(self.vistas_de(a)) >= self._umbral(a) and (bool(propias) or self.colectiva())
         if a.convencido and not antes:
             a.decir("bestia_existe", 3.5)
             audio.efecto("convencido", pos=(a.x, a.z))
@@ -595,6 +600,7 @@ class Partida:
         self.chismes[id(a)] = self.reloj
         p = self.rng.choice(nuevas)
         a.vistas_ids.add(p.id)
+        a.oidas.add(p.id)
         a.espera = max(a.espera, 2.0)
         a.decir(guion.REACCION.get(a.personalidad, "no_lo_habia_visto"), 3.0)
         audio.efecto("rumor", pos=(a.x, a.z))
@@ -607,9 +613,16 @@ class Partida:
             self.chismear(a)
         elif not info["compra"] or a.compras >= 3:
             a.decir("ya_protegido", 2.5)
+        elif a.compra_ronda == self.ronda:
+            a.decir("ya_protegido", 2.5)
+            self.aviso(f"{a.nombre} ya compró hoy. Vuelve a ofrecerle mañana.", 3.0, (1, 0.8, 0.6))
+        elif self.fase_dia() in ("noche", "manana"):
+            a.decir("dame_un_momento", 2.0)
+            self.aviso("De mañana nadie compra: vende cuando vuelvan del trabajo (tarde) o en la plaza.", 3.5, (1, 0.8, 0.6))
         elif a.enfriamiento > 0:
             a.decir("dame_un_momento", 2.0)
         else:
+            a.compra_ronda = self.ronda
             a.compras += 1
             self.vendidas += 1
             a.enfriamiento = 16.0
