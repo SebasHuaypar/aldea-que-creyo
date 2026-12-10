@@ -58,6 +58,10 @@ def _a_mundo(p, local):
     return p.x + math.cos(a) * x + math.sin(a) * z, p.y + p.hs + y, p.z - math.sin(a) * x + math.cos(a) * z
 
 
+def _sin_credibilidad(partida):
+    return getattr(partida, "razon_clave", None) in ("credibilidad", "credibilidad_comerciante")
+
+
 class Final(Intro):
     """Lo común a los cuatro finales: guion con voces, cartel del final y utilería (antorchas, lupa)."""
     CLAVE_FINAL = ""
@@ -67,7 +71,7 @@ class Final(Intro):
         self.partida = partida
         cfg = guion.FINALES[self.CLAVE_FINAL]
         self.titulo, self.color_titulo = cfg["titulo"], cfg["color"]
-        if getattr(partida, "razon_clave", None) == "credibilidad":   # perdió por fallar 3 análisis
+        if _sin_credibilidad(partida):     # el detective falló 3 análisis, o al comerciante lo descubrieron
             self.titulo = "SIN CREDIBILIDAD"
         self.lineas = []      # (desde, hasta, texto, voz)
         anterior = 0.0
@@ -199,12 +203,12 @@ class Final(Intro):
             y = ALTO * 0.40
             self._texto(self.cartel, self.titulo, ANCHO / 2, y, (*self.color_titulo[:3], a))
             rect(ANCHO / 2 - 60, y + 52, 120, 1, (*self.color_titulo[:3], 0.7 * a))
-            if getattr(self.partida, "razon_clave", None) == "credibilidad":
+            if _sin_credibilidad(self.partida):
                 self._texto(self.opciones, self.partida.razon, ANCHO / 2, y + 62, (1, 0.85, 0.8, 0.85 * a))
         b = _suave((t - (self.fin_video + 0.5)) / 0.6)
         if b > 0:
             self._texto(self.opciones, "R   jugar con el otro rol      Enter   menú      C   créditos      Q   salir",
-                        ANCHO / 2, ALTO * 0.40 + (112 if getattr(self.partida, "razon_clave", None) == "credibilidad" else 82),
+                        ANCHO / 2, ALTO * 0.40 + (112 if _sin_credibilidad(self.partida) else 82),
                         (1, 1, 1, 0.8 * b))
             ui.resumen(self.partida, _suave((t - (self.fin_video + 1.0)) / 0.8))
 

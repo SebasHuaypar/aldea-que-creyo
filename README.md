@@ -31,7 +31,7 @@ Personalidades: miedoso (se convence con 1 pista), chismoso (cuenta todo), norma
 
 | Rol | Objetivo | Acciones |
 |---|---|---|
-| **Comerciante** | Reunir $280 antes de terminar la noche 3 | **E** recoge insumos (troncos/huesos/barro). **De noche:** **Z** huella, **X** ofrenda de huesos, **V** destrozo. **De día:** **E** junto a un aldeano le cuenta el chisme de una pista tuya (cuenta como si la hubiera visto, y la repite). **E** junto a un convencido vende amuleto. **E** sobre una pista que el detective analiza la refuerza (1 tronco). **B** botas ($40) |
+| **Comerciante** | Reunir $280 antes de terminar la noche 3 sin quedarse sin credibilidad | **E** recoge insumos (troncos/huesos/barro). **De noche:** **Z** huella, **X** ofrenda de huesos, **V** destrozo, **F** máscara (ver "La ronda de noche"). **De día:** **E** junto a un aldeano le cuenta el chisme de una pista tuya (cuenta como si la hubiera visto, y la repite). **E** junto a un convencido vende amuleto. **E** sobre una pista que el detective analiza la refuerza (1 tronco). **B** botas ($40) |
 | **Detective** | Desmentir 3 pistas falsas | Recorre los caminos y busca pistas; mantén **E** junto a una pista (8 s) para desmentirla; **E** sobre un aldeano lo interroga y marca la pista que vio (ojo: si el comerciante le contó un chisme, también delata esa pista) |
 
 **Suceso inesperado:** una vez por partida, en la ronda 2 o 3, pasa algo: una **tormenta** (borra una de las pistas menos vistas y oscurece la aldea) o un aldeano **duda** (deja de creer en la Bestia por 40 s). Al terminar hay un resumen con estadísticas y una pantalla de créditos (**C**).
@@ -139,6 +139,9 @@ Hay que escribir: intro del comerciante, intro del detective, un texto breve por
 
 ## Análisis de pistas (detective)
 Al llegar a una pista se pulsa **E** y aparece un mini quiz de 3 opciones (teclas **1/2/3**) con tiempo límite según la dificultad. Acertar la desmiente; fallar (o agotar el tiempo) cuesta 1 de 3 puntos de **credibilidad** y bloquea esa pista 25 s. Sin credibilidad el detective pierde. Las preguntas viven en `aldea/guion.py` (`PREGUNTAS`, 4 por tipo de pista) para que Darcy pueda añadir más.
+
+## La ronda de noche (comerciante)
+Cada noche salen chismosos con antorcha (1 en fácil, 2 en normal, 3 en difícil) y cada uno vigila un camino de entrada distinto, entre el anillo dorado, un punto camino adentro y una valla rompible. Su cono de luz se ve en el suelo; las casas y la muralla les tapan la vista. Si te ven, se llena un **?** sobre su cabeza (1,3 s) y los bordes de la pantalla se ponen rojos: es el margen para esconderte o ponerte la **máscara (F)**, que te deja en primera persona viendo solo por sus agujeros, dura 5 s y luego hay que esperar 8 s. Si te reconoce, pierdes 15 de **credibilidad**; si el detective te desmiente una pista, 34 (tres desmentidas siguen bastando para perder). Con credibilidad 0 el comerciante pierde ("SIN CREDIBILIDAD"). Todo está en `aldea/ronda.py`; la máscara y la credibilidad, en `reglas.py` (`alternar_mascara`, `perder_credibilidad`).
 
 ## La noche del detective
 De día actúa el detective; de noche, el comerciante. Cuando cae la noche el detective camina a su casa y entra: escena de dormir (cuarto armado por código en `aldea/cuarto.py`: cama, vela, ventana con luna y tablero de pistas) con sus pensamientos, mientras la noche pasa y el comerciante deja pistas. Se puede saltar con Enter. El quiz de análisis tiene interfaz nueva y se cierra rápido (Enter lo cierra al instante).

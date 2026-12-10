@@ -12,7 +12,7 @@ from OpenGL.GL import (
 )
 from OpenGL.GLU import gluProject
 from .config import ANCHO, ALTO
-from . import audio, guion, reglas
+from . import audio, guion, reglas, ronda
 from .camaras import NOMBRES
 from .mundo import altura
 from .ajustes import A
@@ -177,6 +177,8 @@ class Interfaz:
         self.matrices = None
         self.tick = 0.0
         self.flotantes = []          # textos que suben desde un punto del mundo: [texto, x, y, z, nacido, color]
+        self._tex_mascara = None     # lo que se ve desde dentro de la máscara (se crea la primera vez)
+        self._cred, self._cred_golpe = None, -9.0     # para que la barra de credibilidad parpadee al bajar
         self._inv = None             # inventario del cuadro anterior (para el +1 al recoger)
         self._destello = {}          # insumo -> cuándo subió (la fila del panel brilla)
 
@@ -311,6 +313,9 @@ class Interfaz:
         for a in partida.visibles():
             sx, sy = pt(a.x, a.z)
             if dentro(sx, sy):
+                if a.ronda is not None:                 # chismoso de ronda: naranja, como su antorcha
+                    circulo(sx, sy, 4, (1.0, 0.55, 0.15, 1), 10)
+                    continue
                 col = (1.0, 0.3, 0.25, 1) if a.convencido else ((1, 0.85, 0.3, 1) if a.vistas_ids else (0.85, 0.85, 0.85, 1))
                 circulo(sx, sy, 3, col, 8)
         sx, sy = pt(partida.ia.x, partida.ia.z)
@@ -606,17 +611,21 @@ class Interfaz:
         if not partida.venta:
             self.etiquetas_aldeanos(partida, camaras)
             self.marca_objetivo(partida)
+        if mer:
+            self._ronda(partida)
         self._flotantes(partida)
         # tarjeta izquierda: tu objetivo grande
         acento = (1, 0.82, 0.4) if mer else (0.5, 0.85, 1.0)
         tarjeta(16, 12, 290, 96 if mer else 90)
         self.mini.dibujar("COMERCIANTE" if mer else "DETECTIVE", 32, 21, (*acento, 1))
         if mer:
+            falta = f"FALTA ${max(0, reglas.DEUDA - partida.dinero)}"
+            self.mini.dibujar(falta, 290 - self.mini.ancho(falta), 21, (1, 1, 1, 0.4))
             self.cifra.dibujar(f"${partida.dinero}", 32, 36, (1, 1, 1, 1))
             self.chico.dibujar(f"de ${reglas.DEUDA} de deuda", 40 + self.cifra.ancho(f"${partida.dinero}"), 47, (1, 1, 1, 0.5))
-            rrect(32, 76, 258, 6, 3, (1, 1, 1, 0.1))
-            rrect(32, 76, max(6.0, 258 * min(1.0, partida.dinero / reglas.DEUDA)), 6, 3, (*acento, 1))
-            self.mini.dibujar(f"falta ${max(0, reglas.DEUDA - partida.dinero)}", 32, 88, (1, 1, 1, 0.45))
+            rrect(32, 70, 258, 6, 3, (1, 1, 1, 0.1))
+            rrect(32, 70, max(6.0, 258 * min(1.0, partida.dinero / reglas.DEUDA)), 6, 3, (*acento, 1))
+            self._credibilidad(partida, 32, 84)
         else:
             self.cifra.dibujar(f"{partida.desmentidas}/3", 32, 36, (1, 1, 1, 1))
             self.chico.dibujar("pistas desmentidas", 40 + self.cifra.ancho(f"{partida.desmentidas}/3"), 47, (1, 1, 1, 0.5))
@@ -657,6 +666,8 @@ class Interfaz:
             self.tecla("B", x, ALTO - 78, ok)
             self.chico.dibujar("botas $40" if not partida.botas else "botas ✓", x + 40, ALTO - 70,
                                (1, 1, 1, 1) if ok else (0.55, 0.55, 0.55, 1))
+            if partida.fase_dia() == "noche":
+                self._indicador_mascara(partida, x + 68 + self.chico.ancho("botas $40"), ALTO - 78)
         # indicación contextual: la tecla que toca ahora
         sug = None if partida.venta else self._sugerencia(partida)
         if sug:
@@ -800,6 +811,110 @@ class Interfaz:
         glViewport(0, 0, rw, rh)
         glEnable(GL_BLEND)
         return True
+
+    # ------------------------------------------------------------------ la ronda de noche y la máscara
+    def _credibilidad(self, partida, x, y):
+        """Comerciante: barra de credibilidad. Baja si un chismoso te reconoce de noche o si te desmienten una
+        pista; parpadea en rojo cuando baja."""
+        c = partida.credibilidad
+        if self._cred is not None and c < self._cred:
+            self._cred_golpe = self.tick
+        self._cred = c
+        golpe = max(0.0, 1.0 - (self.tick - self._cred_golpe) / 1.2)
+        col = (0.45, 1.0, 0.55) if c > 60 else ((1.0, 0.8, 0.3) if c > 30 else (1.0, 0.38, 0.32))
+        self.mini.dibujar("CREDIBILIDAD", x, y, (1, 1, 1, 0.45 + 0.55 * golpe))
+        bx, bw = x + 98, 160
+        if golpe > 0:
+            rrect(bx - 3, y + 1, bw + 6, 12, 6, (1, 0.3, 0.25, 0.5 * golpe))
+        rrect(bx, y + 4, bw, 6, 3, (1, 1, 1, 0.1))
+        rrect(bx, y + 4, max(6.0, bw * c / 100), 6, 3, (*col, 1))
+
+    def _indicador_mascara(self, partida, x, y):
+        """Tecla F y cómo está la máscara: puesta (con lo que le queda), recargándose o lista."""
+        puesta, espera = partida.mascara > 0, partida.mascara_espera > 0
+        self.tecla("F", x, y, not espera)
+        if puesta:
+            texto, frac, col = "máscara puesta", partida.mascara / ronda.MASCARA_DUR, (1.0, 0.65, 0.3)
+        elif espera:
+            texto = f"máscara en {int(partida.mascara_espera) + 1} s"
+            frac, col = 1.0 - partida.mascara_espera / ronda.MASCARA_ESPERA, (1, 1, 1)
+        else:
+            texto, frac, col = "máscara lista", 1.0, (1.0, 0.85, 0.5)
+        self.chico.dibujar(texto, x + 40, y + 2, (1, 1, 1, 0.55 if espera else 1))
+        w = max(80.0, self.chico.ancho(texto))
+        rrect(x + 40, y + 24, w, 4, 2, (1, 1, 1, 0.1))
+        rrect(x + 40, y + 24, max(4.0, w * frac), 4, 2, (*col, 0.4 if espera else 0.95))
+
+    def _ronda(self, partida):
+        """Sobre cada chismoso de ronda, un «?» que se llena mientras te mira («!» si ya te reconoció). Si alguno
+        te está viendo, los bordes de la pantalla se ponen rojos."""
+        for a in partida.aldeanos:
+            if not ronda.afuera(a):
+                continue
+            reconocio = a.calma > ronda.CALMA - 1.6
+            if a.sospecha <= 0.01 and not reconocio:
+                continue
+            p = self.proyectar(a.x, a.y + a.hs + 2.15 * a.escala, a.z)       # a la altura de su globo de texto
+            if not p:
+                continue
+            cx, cy = p[0], p[1] - (52 if a.burbuja[1] > 0 else 26)
+            if reconocio:
+                circulo(cx, cy, 16, (1.0, 0.3, 0.25, 0.95), 20)
+                self.medio.centrado("!", cx, cy - 14, (1, 1, 1, 1), sombra=False)
+            else:
+                s = min(1.0, a.sospecha)
+                circulo(cx, cy, 16, (0.07, 0.08, 0.11, 0.85), 20)
+                arco(cx, cy, 16, 4, s, (1.0, 0.78 - 0.48 * s, 0.3 - 0.15 * s, 1))
+                self.medio.centrado("?", cx, cy - 14, (1, 0.9 - 0.45 * s, 0.45 - 0.2 * s, 1), sombra=False)
+        peligro = ronda.peligro(partida)
+        if peligro > 0.01 and partida.mascara <= 0:
+            self.destello((1.0, 0.3, 0.25), min(1.0, 0.35 + peligro))
+
+    def mascara(self, partida):
+        """La vista desde dentro de la máscara (como la calabaza en la cabeza): madera oscura y solo los agujeros
+        de los ojos. Entra y sale con un fundido corto y se mece un poco al caminar."""
+        if self._tex_mascara is None:
+            self._tex_mascara = self._crear_mascara()
+        k = max(0.0, min(1.0, (ronda.MASCARA_DUR - partida.mascara) / 0.18, partida.mascara / 0.25))
+        j = partida.jugador
+        dx, dy = 3.0 * math.sin(j.fase) * j.anim, 4.0 * math.sin(j.fase * 2.0) * j.anim
+        m = 24                       # un poco más grande que la pantalla: al mecerse no se ve el borde
+        glEnable(GL_TEXTURE_2D)
+        glBindTexture(GL_TEXTURE_2D, self._tex_mascara)
+        glColor4f(1, 1, 1, k)
+        glBegin(GL_QUADS)
+        for (u, v), (x, y) in (((0, 0), (-m, -m)), ((1, 0), (ANCHO + m, -m)), ((1, 1), (ANCHO + m, ALTO + m)),
+                               ((0, 1), (-m, ALTO + m))):
+            glTexCoord2f(u, v)
+            glVertex2f(x + dx, y + dy)
+        glEnd()
+        glDisable(GL_TEXTURE_2D)
+
+    @staticmethod
+    def _crear_mascara():
+        """Textura del interior de la máscara: madera oscura con vetas, dos ojos almendrados de borde suave que se
+        juntan en el centro (para ver hacia dónde caminas) y una ranura de boca abajo."""
+        import numpy as np
+        w, h = 640, 360
+        v, u = np.mgrid[0:h, 0:w].astype(np.float32)
+        u, v = u / w, v / h
+        elipse = lambda cx, cy, rx, ry: ((u - cx) / rx) ** 2 + ((v - cy) / ry) ** 2      # menos de 1: adentro
+        d = np.minimum(np.minimum(elipse(0.385, 0.46, 0.17, 0.2), elipse(0.615, 0.46, 0.17, 0.2)),
+                       elipse(0.5, 0.86, 0.11, 0.03))
+        alfa = np.clip((d - 0.78) / 0.42, 0.0, 1.0)
+        alfa = alfa * alfa * (3 - 2 * alfa)
+        vetas = 0.8 + 0.2 * np.sin(v * 70.0 + np.sin(u * 9.0) * 3.0) * np.sin(u * 3.0 + 1.0)
+        canto = np.exp(-((d - 1.05) ** 2) * 10.0)            # el canto tallado de los agujeros recibe la luz
+        vineta = 1.0 - 0.55 * np.clip(((u - 0.5) ** 2 + (v - 0.5) ** 2) * 2.2, 0.0, 1.0)
+        img = np.stack([(52 * vetas + 70 * canto) * vineta, (33 * vetas + 44 * canto) * vineta,
+                        (20 * vetas + 22 * canto) * vineta, alfa * 250], axis=-1)
+        datos = np.clip(img, 0, 255).astype(np.uint8)
+        tex = glGenTextures(1)
+        glBindTexture(GL_TEXTURE_2D, tex)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, datos.tobytes())
+        return tex
 
     def _icono_insumo(self, k, cx, cy, a=1.0):
         """Dibujito de cada insumo: un tronco, un hueso o un charco de barro."""
@@ -1013,6 +1128,10 @@ class Interfaz:
     def _sugerencia(self, partida):
         """(tecla, texto) de lo que se puede hacer justo aquí, o None."""
         if partida.rol == "comerciante":
+            if partida.mascara <= 0 and ronda.peligro(partida) > 0.02:      # un chismoso te está mirando
+                if partida.mascara_espera <= 0:
+                    return "F", "ponte la máscara: ¡te están mirando!"
+                return None, f"¡Te están mirando! Escóndete (máscara en {int(partida.mascara_espera) + 1} s)"
             r = partida.recurso_cercano()
             if r:
                 return "E", f"recoger {r.tipo}", (r.x, partida.jugador.y + 1.2, r.z)
@@ -1171,8 +1290,8 @@ class Interfaz:
 
     COMO = {
         "comerciante": ("Cómo se juega: el comerciante", (1, 0.82, 0.4), [
-            ("NOCHE", "Junta materiales (E) y deja trampas falsas en los caminos: Z huella, X ofrenda, V destrozo",
-             "pista_huella"),
+            ("NOCHE", "Junta materiales (E) y deja trampas (Z X V). Si un chismoso con antorcha te va a ver, "
+             "ponte la máscara (F)", "pista_huella"),
             ("MAÑANA", "Los aldeanos encuentran tus pistas. Cuéntales el chisme (E) para que corra el rumor", None),
             ("TARDE", "Quien cree en la Bestia te compra un amuleto (E). Junta $280 antes de la tercera noche",
              "amuleto")]),
@@ -1215,7 +1334,7 @@ class Interfaz:
         tarjeta(x0, y0, w, h, 20, (0.08, 0.09, 0.12, 0.95))
         self.mini.dibujar("CONTROLES", x0 + 28, y0 + 22, (1, 0.85, 0.5, 1))
         filas = [("W A S D", "mover"), ("Shift", "correr"), ("Espacio", "saltar"), ("Ratón", "mirar"),
-                 ("E", "recoger · chisme · vender · interrogar · analizar"), ("Z  X  V", "trampas (de noche)"),
+                 ("E", "recoger · chisme · vender · interrogar · analizar"), ("Z X V · F", "trampas y máscara (de noche)"),
                  ("B", "botas veloces"), ("1  2  3", "responder el análisis"), ("F1  F2  F3", "cámaras")]
         y = y0 + 54
         for tecla, texto in filas:
@@ -1250,7 +1369,8 @@ class Interfaz:
         mm, ss = divmod(int(partida.jugado), 60)
         if partida.rol == "comerciante":
             filas = [("Dinero", f"${partida.dinero} / ${reglas.DEUDA}"), ("Amuletos vendidos", str(partida.vendidas)),
-                     ("Pistas colocadas", str(partida.fabricadas)), ("Pistas desmentidas", f"{partida.desmentidas} / 3"),
+                     ("Pistas colocadas", str(partida.fabricadas)), ("Pistas desmentidas", str(partida.desmentidas)),
+                     ("Te reconocieron de noche", str(partida.reconocido)),
                      ("Aldeanos convencidos", f"{partida.n_convencidos()} / {len(partida.aldeanos)}"),
                      ("Tiempo", f"{mm}:{ss:02d}")]
         else:

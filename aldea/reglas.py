@@ -6,7 +6,7 @@ hacen que toda la aldea crea en la Bestia, aunque no exista.
 import itertools
 import math
 import random
-from . import audio, guion, venta
+from . import audio, guion, ronda, venta
 from .guia import Guia
 from .mundo import altura
 from .personaje import Personaje
@@ -39,15 +39,19 @@ PLAZA_SPOTS = [(0, 3.5), (4.5, 5), (-4.5, 5), (7, -2), (-7, -2), (0, -9), (3.5, 
                (2, -23), (-14, 5), (-11.5, 8), (11.5, 7), (8, 11), (-8, 11), (0, 13)]
 RONDAS = 3
 DEUDA = 280
+# Credibilidad del comerciante (de 100 a 0): la pierde si un chismoso de ronda lo reconoce de noche o si el detective
+# le desmiente una pista (tres desmentidas siguen bastando para perder). A 0, pierde la partida.
+CRED_VISTO, CRED_DESMENTIDA = 15, 34
 # Dificultad (F4 en el menú). La deuda no cambia: la dice el narrador. Cambian los insumos, el precio de los amuletos,
-# lo rápido que actúa la IA rival y lo paciente que hay que ser al analizar una pista.
+# lo rápido que actúa la IA rival, lo paciente que hay que ser al analizar una pista y cuántos chismosos hacen la
+# ronda de noche (ver ronda.py).
 DIFICULTADES = {
     "facil":   dict(nombre="Fácil",   troncos=9, barro=5, huesos=5, precio=1.2, ia_analisis=9.0, ia_espera=1.35,
-                    ia_pistas=(7.0, 12.0), analisis=6.0, quiz_t=22.0),
+                    ia_pistas=(7.0, 12.0), analisis=6.0, quiz_t=22.0, rondas=1),
     "normal":  dict(nombre="Normal",  troncos=7, barro=4, huesos=4, precio=1.0, ia_analisis=7.0, ia_espera=1.0,
-                    ia_pistas=(5.0, 9.0), analisis=8.0, quiz_t=16.0),
+                    ia_pistas=(5.0, 9.0), analisis=8.0, quiz_t=16.0, rondas=2),
     "dificil": dict(nombre="Difícil", troncos=5, barro=3, huesos=3, precio=0.75, ia_analisis=5.5, ia_espera=0.75,
-                    ia_pistas=(3.5, 6.0), analisis=10.0, quiz_t=11.0),
+                    ia_pistas=(3.5, 6.0), analisis=10.0, quiz_t=11.0, rondas=3),
 }
 
 
@@ -124,6 +128,9 @@ class Aldeano(Personaje):
         self.ruta_ida = []          # camino de la aldea a su trabajo
         self.atasco = 0.0
         self.duda_t = 0.0           # mientras dura, no se deja convencer (suceso de la duda)
+        self.ronda = None           # de noche, si le toca hacer la ronda con antorcha (ver ronda.py)
+        self.sospecha = 0.0         # ronda: cuánto le falta para reconocer al comerciante (0 a 1)
+        self.calma = 0.0
 
     def decir(self, clave, seg=2.5, retraso=0.0):
         """Burbuja con el texto guion.ALDEANOS[clave] y su voz (si está grabada)."""
@@ -136,6 +143,9 @@ class Aldeano(Personaje):
             self.burbuja = (txt, t - dt)
         self.enfriamiento = max(0.0, self.enfriamiento - dt)
         self.duda_t = max(0.0, self.duda_t - dt)
+        if self.ronda is not None:
+            ronda.caminar(self, dt, mundo)
+            return
         if self.modo == "dormir":
             self.mover(0, 0, dt, mundo)
             return
@@ -217,7 +227,11 @@ class Partida:
         # un suceso inesperado por partida: tormenta (borra una pista) o duda (un aldeano deja de creer)
         self.evento = dict(tipo=self.rng.choice(EVENTOS), ronda=self.rng.choice((2, 3)), f=self.rng.uniform(0.32, 0.5), hecho=False)
         self.tormenta_t = 0.0
-        self.credibilidad = 3               # detective: errores que puede cometer antes de perder
+        # detective: errores que puede cometer antes de perder. Comerciante: de 100 a 0 (ver CRED_VISTO)
+        self.credibilidad = 3 if rol == "detective" else 100
+        self.mascara = 0.0                  # comerciante: segundos que le quedan con la máscara puesta (tecla F)
+        self.mascara_espera = 0.0           # y cuánto falta para poder volver a ponérsela
+        self.reconocido = 0                 # veces que un chismoso de ronda lo reconoció
         self.eventos = []                   # momentos clave para la interfaz: (tipo, x, z) — los consume juego.py
         self._guia_previa = None            # el destino que viene marcando la flecha (ver _elegir)
         self.sueno = None                   # escena de dormir del detective (ver iniciar_sueno)
@@ -255,6 +269,8 @@ class Partida:
         self._crear_recursos()
         if rol == "detective":
             self.dinero = 0
+        else:
+            self._salir_ronda()                 # la primera noche ya empezó
 
     # ------------------------------------------------------------------ utilidades
     def aviso(self, texto, seg=3.0, color=(1, 1, 1)):
@@ -451,7 +467,7 @@ class Partida:
     def sin_chisme(self):
         """Aldeanos a los que todavía sirve contarles el chisme (no creen y no saben de alguna pista)."""
         vivas = self.activas()
-        return [a for a in self.visibles() if a.personalidad != "bromista" and not a.convencido
+        return [a for a in self.visibles() if a.personalidad != "bromista" and not a.convencido and a.ronda is None
                 and any(q.id not in a.vistas_ids for q in vivas) and self.reloj - self.chismes.get(id(a), -99.0) >= 10.0]
 
     def clientes_listos(self):
@@ -524,7 +540,9 @@ class Partida:
         return [a for a in self.aldeanos if not a.dormido]
 
     def cliente_cercano(self):
-        return self.cercano(self.visibles(), self.jugador.x, self.jugador.z, ALCANCE + 0.4)
+        """El aldeano con el que se puede hablar ahora (los de la ronda de noche no se paran a charlar)."""
+        return self.cercano([a for a in self.visibles() if a.ronda is None], self.jugador.x, self.jugador.z,
+                            ALCANCE + 0.4)
 
     def pista_cercana(self):
         return self.cercano(self.activas(), self.jugador.x, self.jugador.z, ALCANCE)
@@ -712,6 +730,82 @@ class Partida:
         if self.fase == "jugando":
             self.fase, self.tiempo_final = fase, 0.0
             self.razon_clave, self.razon = razon, guion.RAZONES.get(razon, razon)
+            self.mascara = 0.0
+            for a in self.aldeanos:
+                if ronda.en_ronda(a):
+                    ronda.volver(a, self.mundo)
+
+    def perder_credibilidad(self, n):
+        """Comerciante: un chismoso lo reconoció de noche o el detective le desmintió una pista. A 0, pierde."""
+        if self.fase != "jugando":
+            return
+        self.credibilidad = max(0, self.credibilidad - n)
+        if self.credibilidad <= 0:
+            self.terminar("perdio", "credibilidad_comerciante")
+
+    # ------------------------------------------------------------------ la ronda de noche y la máscara
+    def alternar_mascara(self):
+        """Tecla F (comerciante, de noche): ponerse o quitarse la máscara. Dura poco y luego hay que esperar."""
+        if self.rol != "comerciante" or self.fase != "jugando" or self.venta or self.intro:
+            return
+        if self.mascara > 0:
+            self.mascara, self.mascara_espera = 0.0, ronda.MASCARA_ESPERA
+            audio.efecto("mascara", vol=0.6)
+        elif self.fase_dia() != "noche":
+            self.aviso("La máscara es para la noche, cuando rondan los chismosos.", 2.5, (1, 0.8, 0.6))
+        elif self.mascara_espera > 0:
+            self.aviso(f"La máscara aún no está lista: {int(self.mascara_espera) + 1} s", 2.0, (1, 0.8, 0.6))
+        else:
+            self.mascara = ronda.MASCARA_DUR
+            audio.efecto("mascara")
+
+    def _salir_ronda(self):
+        """Quiénes hacen la ronda esta noche (primero los chismosos) y dónde: cada uno vigila un camino de entrada
+        distinto (el más cercano a su casa), yendo y viniendo entre el anillo dorado, un punto camino adentro y
+        una valla que se puede romper. Así el comerciante elige: la entrada sin vigilar, esconderse o la máscara."""
+        orden = sorted(self.aldeanos, key=lambda a: (a.personalidad != "chismoso", a.personalidad == "bromista",
+                                                     self.rng.random()))
+        entradas = [tuple(e) for e in self.mundo.entradas]
+        self.rng.shuffle(entradas)
+        for k, a in enumerate(orden[:min(dif()["rondas"], len(entradas))]):
+            ex, ez = min(entradas, key=lambda e: (e[0] - a.casa[0]) ** 2 + (e[1] - a.casa[1]) ** 2)
+            entradas.remove((ex, ez))
+            n = math.hypot(ex, ez) or 1.0
+            adentro = (ex - ex / n * 9.0, ez - ez / n * 9.0)
+            vallas = [(t["x"], t["z"]) for t in self.tramos if t["junto"] and (t["x"] - ex) ** 2 + (t["z"] - ez) ** 2 < 20 ** 2]
+            puntos = [(ex, ez), adentro] + ([self.rng.choice(vallas)] if vallas else [])
+            puntos = [(x + self.rng.uniform(-1.2, 1.2), z + self.rng.uniform(-1.2, 1.2)) for x, z in puntos]
+            # la primera noche salen más tarde: antes hay que aprender a caminar
+            ronda.salir(a, puntos, (6.0 if self.ronda == 1 else 1.5) + 2.0 * k + self.rng.uniform(0.0, 1.0))
+
+    def _ronda(self, dt):
+        """Máscara, chismosos que salen de su casa y lo que ven (comerciante)."""
+        if self.mascara > 0:
+            self.mascara -= dt
+            if self.mascara <= 0:
+                self.mascara, self.mascara_espera = 0.0, ronda.MASCARA_ESPERA
+                self.aviso("Se acabó la máscara: ahora te pueden reconocer.", 2.5, (1, 0.8, 0.6))
+        elif self.mascara_espera > 0:
+            self.mascara_espera = max(0.0, self.mascara_espera - dt)
+        if self.fase_dia() != "noche":
+            return
+        for a in self.aldeanos:
+            if ronda.en_ronda(a) and a.dormido:
+                a.ronda["demora"] -= dt
+                if a.ronda["demora"] <= 0:
+                    ronda.asomarse(a, self.mundo)
+                    if not self.tutorial.get("ronda"):
+                        self.tutorial["ronda"] = True
+                        self.aviso("¡Cuidado! De noche rondan chismosos con antorcha. Si te reconocen, pierdes "
+                                   "credibilidad: escóndete o ponte la máscara (F).", 7.0, (1, 0.75, 0.5))
+        for a in ronda.vigilar(self, dt, self.mascara > 0):
+            self.reconocido += 1
+            self.eventos.append(("visto", self.jugador.x, self.jugador.z))     # «¡TE RECONOCIÓ!» sobre ti
+            a.decir("tengo_que_contarlo", 3.0)
+            audio.efecto("visto")
+            self.aviso(f"¡{a.nombre} te reconoció! Mañana lo contará: -{CRED_VISTO} de credibilidad", 4.0,
+                       (1, 0.5, 0.45))
+            self.perder_credibilidad(CRED_VISTO)
 
     # ------------------------------------------------------------------ simulación
     def actualizar(self, dt, manteniendo_e):
@@ -763,6 +857,8 @@ class Partida:
         for p in self.pistas:
             p.edad += dt
         self._aldeanos(dt)
+        if self.rol == "comerciante":
+            self._ronda(dt)
         self._evento(dt)
         colectiva = self.colectiva()
         if colectiva and not self.colectiva_prev:
@@ -838,12 +934,18 @@ class Partida:
             if fase == "noche":
                 for a in self.aldeanos:
                     a.dormir(self.mundo)
+                if self.rol == "comerciante":
+                    self._salir_ronda()
                 for q in self.pistas:               # los destrozos desmentidos: la valla ya está arreglada
                     if q.falsa and q.valla:
                         q.valla, q.reparada = (), True
             elif fase == "manana":
+                self.mascara = 0.0
                 for a in self.aldeanos:
-                    a.despertar(self.mundo)
+                    if ronda.en_ronda(a):
+                        ronda.volver(a, self.mundo)
+                    else:
+                        a.despertar(self.mundo)
                 self.aviso("Amanece: los aldeanos salen a trabajar por los caminos... y ven lo que dejaste.", 5.0, (1.0, 0.95, 0.6))
             elif fase == "regreso":
                 for a in self.aldeanos:
@@ -862,6 +964,8 @@ class Partida:
                     a.modo, a.ruta_i, a.atasco = "vuelta", 0, 0.0
                     a.destino = None
             a.pensar(dt, self.mundo)
+            if a.ronda is not None:              # de ronda buscan gente, no pistas (y no charlan entre ellos)
+                continue
             for p in self.activas():
                 if p.id in a.vistas_ids:
                     continue
@@ -874,7 +978,7 @@ class Partida:
         # conversaciones: el rumor salta de aldeano en aldeano
         for i, a in enumerate(self.aldeanos):
             for b in self.aldeanos[i + 1:]:
-                if a.dormido or b.dormido:
+                if a.dormido or b.dormido or a.ronda is not None or b.ronda is not None:
                     continue
                 if (a.x - b.x) ** 2 + (a.z - b.z) ** 2 > 3.2 * 3.2:
                     continue
@@ -1125,15 +1229,18 @@ class Partida:
         for a in self.aldeanos:
             if p.id in a.vistas_ids:
                 self._revisar(a)
-        self.aviso(f"¡Pista falsa descubierta por {quien}! ({self.desmentidas}/3)", 4.0, (0.5, 1.0, 0.6))
+        if self.rol == "detective":
+            self.aviso(f"¡Pista falsa descubierta por {quien}! ({self.desmentidas}/3)", 4.0, (0.5, 1.0, 0.6))
+        else:
+            self.aviso(f"¡El detective desmintió tu {p.tipo}! -{CRED_DESMENTIDA} de credibilidad", 4.0, (1, 0.55, 0.5))
         if self.rol == "detective" and self.desmentidas == 1 and not self.tutorial.get("interrogar"):
             self.tutorial["interrogar"] = True
             self.aviso("Bien. Para encontrar más: interroga a los aldeanos (E) al volver del trabajo; te dicen qué vieron.", 6.0, (0.8, 0.95, 1))
-        if self.desmentidas >= 3:
-            if self.rol == "detective":
+        if self.rol == "detective":
+            if self.desmentidas >= 3:
                 self.terminar("gano", "caso_resuelto")
-            else:
-                self.terminar("perdio", "desmentidas")
+        else:
+            self.perder_credibilidad(CRED_DESMENTIDA)
 
     # ------------------------------------------------------------------ guía de objetivos
     NOMBRE_ENTRADA = ("camino del oeste", "camino del este", "camino del sur")

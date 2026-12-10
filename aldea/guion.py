@@ -109,8 +109,10 @@ RAZONES = {
     "desmentidas": "El detective desmintió tres de tus pistas. Ya nadie te compra.",
     "caso_resuelto": "Desenmascaraste las tres pistas falsas antes de la noche final.",
     "credibilidad": "Te equivocaste demasiadas veces: el pueblo ya no te escucha.",
+    "credibilidad_comerciante": "Perdiste toda tu credibilidad: ya nadie le compra amuletos a un mentiroso.",
 }
-RAZONES_EN_PANTALLA = ("tiempo", "desmentidas", "caso_resuelto", "credibilidad")   # las que se leen en algún final
+RAZONES_EN_PANTALLA = ("tiempo", "desmentidas", "caso_resuelto", "credibilidad",    # las que se leen en algún final
+                       "credibilidad_comerciante")
 
 # ---------------------------------------------------------------- aldeanos
 # clave: (texto de la burbuja, cuándo lo dice). Voz: aldeanos/<hombre|mujer>_<clave>

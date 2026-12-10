@@ -17,7 +17,7 @@ from OpenGL.GL import (
 )
 from OpenGL.GLU import gluPerspective
 
-from . import audio, cuarto, guion, malla, modelo, reglas, venta
+from . import audio, cuarto, guion, malla, modelo, reglas, ronda, venta
 from .ajustes import A, CALIDADES
 from .camaras import Camaras, PRIMERA, SEGUNDA, TERCERA
 from .config import ANCHO, ALTO, FPS
@@ -186,6 +186,7 @@ class Juego:
         self.camaras.yaw = jugador.yaw
         self.camaras.pitch = 0.0
         self.camaras.modo = TERCERA
+        self._con_mascara, self._modo_sin_mascara = False, TERCERA
         self.camaras.orbital.objetivo[:] = [jugador.x, jugador.y + 1.2, jugador.z]
         self.estado = 'jugando'
         self.final = None
@@ -429,7 +430,9 @@ class Juego:
             elif k in (pygame.K_2, pygame.K_KP2):
                 self.nueva_partida('detective')
             return
-        if k in (pygame.K_F1, pygame.K_F2, pygame.K_F3):
+        if k in (pygame.K_F1, pygame.K_F2, pygame.K_F3, pygame.K_c) and p and p.mascara > 0:
+            p.aviso("Con la máscara puesta solo ves por sus agujeros.", 2.0, (1, 0.8, 0.6))
+        elif k in (pygame.K_F1, pygame.K_F2, pygame.K_F3):
             self.camaras.cambiar({pygame.K_F1: PRIMERA, pygame.K_F2: SEGUNDA, pygame.K_F3: TERCERA}[k], p.jugador)
             self._capturar_raton()
         elif k == pygame.K_c:
@@ -469,6 +472,8 @@ class Juego:
             p.fabricar('destrozo')
         elif k == pygame.K_b:
             p.comprar_botas()
+        elif k == pygame.K_f:
+            p.alternar_mascara()
 
     def _actualizar(self, dt):
         if (self.pausa or self.como) and self.estado == 'jugando':
@@ -520,6 +525,7 @@ class Juego:
             self._capturar_raton()
         manteniendo = bool(teclas[pygame.K_e])
         p.actualizar(dt, manteniendo)
+        self._mascara(p)
         self._momentos(p, dt)
         if p.fase != 'jugando' and self.final is None:
             self._iniciar_final()
@@ -553,9 +559,23 @@ class Juego:
             o.pitch += (24 - o.pitch) * min(1, dt)
             o.yaw += ((0 if o.yaw < 180 else 360) - o.yaw) * min(1, dt)
 
+    def _mascara(self, p):
+        """Con la máscara se ve en primera persona (y por sus agujeros); al quitársela vuelve la cámara de antes."""
+        puesta = p.mascara > 0
+        if puesta == self._con_mascara:
+            return
+        self._con_mascara = puesta
+        if puesta:
+            self._modo_sin_mascara = self.camaras.modo
+            self.camaras.cambiar(PRIMERA, p.jugador)
+            self.camaras.pitch = 0.0
+        else:
+            self.camaras.cambiar(self._modo_sin_mascara, p.jugador)
+        self._capturar_raton()
+
     # ------------------------------------------------------------------ momentos clave
     MOMENTOS = {"cree": ("¡CREE!", (1.0, 0.45, 0.35), 0.5), "desmentida": ("¡FALSA!", (0.45, 1.0, 0.6), 0.8),
-                "venta": ("¡VENDIDO!", (1.0, 0.85, 0.3), 0.35)}
+                "venta": ("¡VENDIDO!", (1.0, 0.85, 0.3), 0.35), "visto": ("¡TE RECONOCIÓ!", (1.0, 0.32, 0.28), 0.6)}
 
     def _momentos(self, p, dt):
         """Lo que pasa en el mundo se nota: texto que salta, polvo de color, temblor y destello."""
@@ -715,7 +735,8 @@ class Juego:
             self.camaras.orbital.aplicar()
             foco = self.camaras.orbital.objetivo
         self.ui.guardar_matrices()
-        self.ambiente.aplicar(self.mundo.antorchas + (intro.luces_extra() if intro else []), foco, self.tiempo)
+        extra = intro.luces_extra() if intro else (ronda.luces(p) if p and self.estado == 'jugando' else [])
+        self.ambiente.aplicar(self.mundo.antorchas + extra, foco, self.tiempo)
 
         self.mundo.noche = max(0.0, min(1.0, (self.ambiente.hora - 0.3) / 0.4))
         self.mundo.rotas = p.rotas() if p and self.estado == 'jugando' and not intro else set()
@@ -735,6 +756,7 @@ class Juego:
         elif p:
             venta.colgantes(p, self.tex)
             self._objetos_del_juego(p)
+            ronda.dibujar(p, self.tiempo)
             venta.dibujar(p, self.tex, self.tiempo)
             self._marcadores(p)
             self._dibujar_polvo()
@@ -974,6 +996,8 @@ class Juego:
                 if p.sueno:
                     ui.sueno(p, self.tiempo)
                 else:
+                    if p.mascara > 0:
+                        ui.mascara(p)
                     ui.hud(p, self.camaras, self.fps)
                     ui.transicion(p)
                 if not p.quiz:
@@ -1019,6 +1043,8 @@ class Juego:
                     p.interactuar()
                 lista = [x for x in p.recursos if x.activo]
                 fase = p.fase_dia()
+                if fase == 'noche' and p.mascara <= 0 and p.mascara_espera <= 0 and ronda.peligro(p) > 0.3:
+                    p.alternar_mascara()            # un chismoso lo está mirando: la máscara antes de que lo reconozca
                 vivas = {x.tipo for x in p.activas()}
                 posibles = [t for t in reglas.TIPOS if t not in vivas and
                             all(p.inv[k] >= v for k, v in reglas.RECETAS[t].items())]
@@ -1084,7 +1110,8 @@ class Juego:
                         p.interactuar()
             p.actualizar(dt, True)
         print(f"BOT {rol}: {p.fase} - {p.razon}  (t={pasos * dt:.0f}s, ronda {p.ronda}, dinero {p.dinero}, "
-              f"desmentidas {p.desmentidas}, convencidos {p.n_convencidos()}, fab {p.fabricadas}, vend {p.vendidas}, inv {p.inv})")
+              f"desmentidas {p.desmentidas}, convencidos {p.n_convencidos()}, fab {p.fabricadas}, vend {p.vendidas}, "
+              f"credibilidad {p.credibilidad}, reconocido {p.reconocido}, inv {p.inv})")
         pygame.quit()
 
 

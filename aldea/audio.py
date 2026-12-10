@@ -58,6 +58,8 @@ EFECTOS = [  # (archivo, cuándo suena, volumen relativo)
     ("interrogar", "Interrogar a un aldeano", 0.6),
     ("venta", "Vender un amuleto (monedas)", 0.8),
     ("botas", "Comprar las botas veloces", 0.7),
+    ("mascara", "El comerciante se pone o se quita la máscara (F, de noche). Si falta, suena botas", 0.7),
+    ("visto", "Un chismoso de ronda reconoce al comerciante. Si falta, suena pista_perdida", 0.8),
     ("convencido", "Un aldeano empieza a creer en la Bestia (suena desde el aldeano)", 0.6),
     ("rumor", "Un aldeano le cuenta el rumor a otro (suena desde el aldeano)", 0.35),
     ("campanas", "Alarma de la aldea: la aldea entera cree", 0.8),
@@ -70,7 +72,7 @@ EFECTOS = [  # (archivo, cuándo suena, volumen relativo)
     ("clic", "Teclas del menú, de la introducción y de los finales", 0.6),
 ]
 VOL_EFECTO = {n: v for n, _, v in EFECTOS}
-ALTERNATIVAS = {"paso_pasto": "paso_tierra"}
+ALTERNATIVAS = {"paso_pasto": "paso_tierra", "mascara": "botas", "visto": "pista_perdida"}
 
 
 def lista():
