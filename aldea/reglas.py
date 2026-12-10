@@ -1,6 +1,6 @@
 """Reglas del juego (sin dibujo): creencia, pistas, aldeanos, comercio y condiciones de victoria.
 
-Regla de tres: 3 pistas distintas (huella, aullido, destrozo) o 3 aldeanos convencidos
+Regla de tres: 3 pistas distintas (huella, ofrenda, destrozo) o 3 aldeanos convencidos
 hacen que toda la aldea crea en la Bestia, aunque no exista.
 """
 import itertools
@@ -11,12 +11,12 @@ from .guia import Guia
 from .mundo import altura
 from .personaje import Personaje
 
-TIPOS = ("huella", "aullido", "destrozo")
-MODELO_PISTA = {"huella": "pista_huella", "aullido": "pista_aullido", "destrozo": "pista_destrozo"}
+TIPOS = ("huella", "ofrenda", "destrozo")
+MODELO_PISTA = {"huella": "pista_huella", "ofrenda": "pista_aullido", "destrozo": "pista_destrozo"}
 MODELO_RECURSO = {"troncos": "recurso_troncos", "huesos": "recurso_huesos", "barro": "recurso_barro"}
-RECETAS = {"huella": {"barro": 1, "troncos": 1}, "aullido": {"huesos": 1, "troncos": 1},
+RECETAS = {"huella": {"barro": 1, "troncos": 1}, "ofrenda": {"huesos": 1, "troncos": 1},
            "destrozo": {"troncos": 2}}
-UNA = {"huella": "una huella", "aullido": "un aullido", "destrozo": "un destrozo"}
+UNA = {"huella": "una huella", "ofrenda": "una ofrenda de huesos", "destrozo": "un destrozo"}
 INSUMOS = ("troncos", "huesos", "barro")
 # Dónde sale cada insumo (los puntos exactos cambian cada partida): (nombre de la zona, x0, x1, z0, z1)
 ZONAS_TRONCOS = (("el bosque del oeste", -54, -43, -18, 22), ("el bosque del este", 43, 54, -14, 26),
@@ -675,7 +675,7 @@ class Partida:
             fx, fz = math.sin(math.radians(j.yaw)), math.cos(math.radians(j.yaw))
             self.pistas.append(Pista(tipo, j.x + fx * 1.4, j.z + fz * 1.4))
         self.fabricadas += 1
-        audio.efecto(f"fabricar_{tipo}")
+        audio.efecto("fabricar_aullido" if tipo == "ofrenda" else f"fabricar_{tipo}")
         self._protagonista("comerciante_coloca")
         self.aviso(f"Colocaste una pista falsa: {tipo}", 2.5, (0.9, 0.8, 1.0))
 
@@ -1161,7 +1161,7 @@ class Partida:
             inv = self.inv
             vivas = {q.tipo for q in self.activas()}
             e = self.entrada_cercana()
-            tecla = {"huella": "Z", "aullido": "X", "destrozo": "V"}
+            tecla = {"huella": "Z", "ofrenda": "X", "destrozo": "V"}
             faltan = [t for t in TIPOS if t not in vivas]
 
             def recoger():

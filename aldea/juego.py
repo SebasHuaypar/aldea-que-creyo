@@ -433,7 +433,7 @@ class Juego:
         elif k == pygame.K_z:
             p.fabricar('huella')
         elif k == pygame.K_x:
-            p.fabricar('aullido')
+            p.fabricar('ofrenda')
         elif k == pygame.K_v:
             p.fabricar('destrozo')
         elif k == pygame.K_b:

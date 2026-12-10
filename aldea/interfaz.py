@@ -17,10 +17,10 @@ from .camaras import NOMBRES
 from .mundo import altura
 from .ajustes import A
 
-COLOR_PISTA = {"huella": (0.65, 0.45, 0.25), "aullido": (0.9, 0.8, 0.3), "destrozo": (0.8, 0.5, 0.5)}
+COLOR_PISTA = {"huella": (0.65, 0.45, 0.25), "ofrenda": (0.9, 0.8, 0.3), "destrozo": (0.8, 0.5, 0.5)}
 COLOR_RECURSO = {"troncos": (0.6, 0.4, 0.2), "huesos": (0.95, 0.95, 0.85), "barro": (0.45, 0.3, 0.15)}
 CLARO_RECURSO = {"troncos": (0.95, 0.62, 0.3), "huesos": (0.95, 0.95, 0.88), "barro": (0.78, 0.55, 0.35)}
-TECLA_PISTA = (("Z", "huella"), ("X", "aullido"), ("V", "destrozo"))
+TECLA_PISTA = (("Z", "huella"), ("X", "ofrenda"), ("V", "destrozo"))
 
 
 def unidades(k, n):
@@ -415,7 +415,7 @@ class Interfaz:
     def quiz(self, q):
         """Análisis de una pista: pregunta, tres opciones (1, 2, 3), barra de tiempo y resultado con explicación."""
         rect(0, 0, ANCHO, ALTO, (0, 0, 0, 0.62))
-        acento = {"huella": (0.95, 0.7, 0.35), "aullido": (0.6, 0.75, 1.0), "destrozo": (0.9, 0.5, 0.45)}.get(
+        acento = {"huella": (0.95, 0.7, 0.35), "ofrenda": (0.6, 0.75, 1.0), "destrozo": (0.9, 0.5, 0.45)}.get(
             q["pista"].tipo, (0.55, 0.9, 1.0))
         w, h = 860, 470
         x0, y0 = ANCHO / 2 - w / 2, ALTO / 2 - h / 2 - 10
@@ -578,7 +578,7 @@ class Interfaz:
         if mer:
             from . import reglas as R
             x = 18
-            for letra, tipo in (("Z", "huella"), ("X", "aullido"), ("V", "destrozo")):
+            for letra, tipo in (("Z", "huella"), ("X", "ofrenda"), ("V", "destrozo")):
                 ok = partida.fase_dia() == "noche" and all(partida.inv[k] >= v for k, v in R.RECETAS[tipo].items())
                 self.tecla(letra, x, ALTO - 78, ok)
                 self.chico.dibujar(tipo, x + 40, ALTO - 70, (1, 1, 1, 1) if ok else (0.55, 0.55, 0.55, 1))
@@ -860,7 +860,7 @@ class Interfaz:
                 ex, ez = partida.entrada_cercana()
                 j = partida.jugador
                 if (ex - j.x) ** 2 + (ez - j.z) ** 2 < 9:
-                    for letra, tipo in (("Z", "huella"), ("X", "aullido")):
+                    for letra, tipo in (("Z", "huella"), ("X", "ofrenda")):
                         if tipo in faltan and puede(tipo):
                             return letra, f"dejar {reglas.UNA[tipo]} aquí", (ex, altura(ex, ez) + 1.7, ez)
         else:
@@ -937,7 +937,7 @@ class Interfaz:
         filas = [("WASD", "mover"), ("Shift", "correr"), ("Espacio", "saltar"), ("Ratón", "mirar"),
                  ("F1  F2  F3", "primera, segunda y tercera persona"),
                  ("E", "recoger · contar el chisme · vender · interrogar · analizar"),
-                 ("Z  X", "huella y aullido en los caminos (de noche)"), ("V", "destrozo: rompe una valla (de noche)"),
+                 ("Z  X", "huella y ofrenda en los caminos (de noche)"), ("V", "destrozo: rompe una valla (de noche)"),
                  ("B", "botas veloces"),
                  ("F7  F8  F9", "volumen de música, efectos y voces"), ("F10", "campo de visión (POV)"), ("F11", "pantalla completa (solo desde el menú)")]
         y = 225
