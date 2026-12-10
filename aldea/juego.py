@@ -706,7 +706,9 @@ class Juego:
         else:
             clave = guion.clave_final(p)
             audio.musica('final_' + clave)
-            if not self.final:                  # con la animación, las voces las lleva ella
+            # con la animación, las voces las lleva ella; y durante el remate no suena nada del final: si no,
+            # empezaba una línea que la película cortaba al arrancar (con --final, una de las últimas)
+            if not self.final and self.remate is None:
                 self._sonidos_final(p, clave)
         audio.actualizar(dt, jugando=True, hora=self.ambiente.hora,
                          analizando=p.fase == 'jugando' and p.analizando is not None)
