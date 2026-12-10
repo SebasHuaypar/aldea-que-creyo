@@ -338,7 +338,7 @@ class Interfaz:
                 col = (1.0, 0.3, 0.25, 1) if a.convencido else ((1, 0.85, 0.3, 1) if a.vistas_ids else (0.85, 0.85, 0.85, 1))
                 circulo(sx, sy, 3, col, 8)
         sx, sy = pt(partida.ia.x, partida.ia.z)
-        if dentro(sx, sy):
+        if dentro(sx, sy) and not partida.ia_dormido:           # de noche el detective rival duerme en su casa
             circulo(sx, sy, 4, (0.3, 0.55, 1.0, 1), 10)
         # objetivo (si está fuera del mapa, se marca en el borde)
         txt, dest = partida.objetivo()

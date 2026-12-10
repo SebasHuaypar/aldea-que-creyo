@@ -792,7 +792,7 @@ class Juego:
         if intro:
             gente += intro.actores()
         elif p:
-            gente += [j, p.ia] + p.visibles()
+            gente += [j] + ([] if p.ia_dormido else [p.ia]) + p.visibles()
         for q in gente:
             q.sombra()
         glEnable(GL_TEXTURE_2D)
@@ -1034,7 +1034,7 @@ class Juego:
             self.final.dibujar_2d(ui)
         else:
             p = self.partida
-            ui.burbujas(p.visibles() + [p.ia], p)
+            ui.burbujas(p.visibles() + ([] if p.ia_dormido else [p.ia]), p)
             ui.etiquetas(p)
             ui.tick = self.tiempo
             if p.fase == 'jugando' and self.pausa:

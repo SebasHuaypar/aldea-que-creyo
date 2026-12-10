@@ -266,6 +266,8 @@ class Partida:
         self.analizando = None              # pista que el jugador está desmintiendo
         self.ia_espera = 34.0
         self.ia_objetivo = None
+        self._ia_camino = {}                 # cómo va caminando el detective rival hacia su pista (ronda.andar)
+        self.ia_dormido = rol == "comerciante"   # el detective rival duerme de noche (y la partida empieza de noche)
         self.ia_analisis = 0.0
         self.ia_pistas_t = 6.0
         self.pares = {}
@@ -1045,10 +1047,38 @@ class Partida:
             self._revisar(a)
 
     # ------------------------------------------------------------------ rival controlado por la IA
+    def _puerta_detective(self):
+        casa = next((c for c in self.mundo.casas if "detective" in c.get("rol", "")), None)
+        return tuple(casa["puerta"]) if casa else (-16.85, -11.0)
+
+    def _detective_duerme(self, dt):
+        """De noche el detective rival duerme, igual que cuando el detective eres tú: deja lo que estaba
+        analizando, camina a su casa y entra. Su descanso entre pista y pista no corre mientras duerme."""
+        d = self.ia
+        if self.ia_objetivo is not None:
+            self.ia_objetivo.progreso = 0.0
+            self.ia_objetivo, self.ia_analisis = None, 0.0
+        if self.ia_dormido:
+            return
+        puerta = self._puerta_detective()
+        if math.hypot(puerta[0] - d.x, puerta[1] - d.z) < 1.5:
+            self.ia_dormido = True
+            return
+        if self._ia_camino.get("hacia") != "casa":
+            self._ia_camino = {"hacia": "casa"}
+        ronda.andar(d, self._ia_camino, puerta, dt, self.mundo, 0.85)
+
     def _detective_ia(self, dt):
-        """El detective (IA) va a las pistas de las que ya habla la gente y las desmiente."""
+        """El detective (IA) va a las pistas de las que ya habla la gente y las desmiente. De noche duerme."""
         d = self.ia
         d.pensar_ia = True
+        if self.fase_dia() == "noche":
+            self._detective_duerme(dt)
+            return
+        if self.ia_dormido:                  # amanece: sale de su casa
+            self.ia_dormido = False
+            d.x, d.z = self.mundo.resolver(*self._puerta_detective(), 0.5)
+            d.vx = d.vz = 0.0
         self.ia_espera -= dt
         if self.ia_objetivo and (self.ia_objetivo.falsa or self.ia_objetivo not in self.pistas):
             self.ia_objetivo, self.ia_analisis = None, 0.0
@@ -1066,10 +1096,11 @@ class Partida:
             self.ia_objetivo = min(candidatas, key=lambda p: (p.x - d.x) ** 2 + (p.z - d.z) ** 2)
             self.ia_analisis = 0.0
         p = self.ia_objetivo
-        dx, dz = p.x - d.x, p.z - d.z
-        dist = math.hypot(dx, dz)
-        if dist > 1.7:
-            d.mover(dx / dist, dz / dist, dt, self.mundo, factor=0.85)
+        dist = math.hypot(p.x - d.x, p.z - d.z)
+        if dist > 1.7:                       # rodeando casas, vallas y arbustos (antes iba derecho y se trababa)
+            if self._ia_camino.get("hacia") is not p:
+                self._ia_camino = {"hacia": p}
+            ronda.andar(d, self._ia_camino, (p.x, p.z), dt, self.mundo, 0.85)
         else:
             d.mover(0, 0, dt, self.mundo)
             if self.ia_alerta is not p:
@@ -1080,7 +1111,8 @@ class Partida:
             if self.ia_analisis >= dif()["ia_analisis"]:
                 self._desmentida(p, "el detective")
                 self.ia_objetivo = None
-                self.ia_espera = max(22.0, 56.0 - 6.0 * self.ronda) * dif()["ia_espera"]
+                # descansa entre pista y pista (pensado para rondas de 100 s: con rondas más largas, en proporción)
+                self.ia_espera = max(22.0, 56.0 - 6.0 * self.ronda) * dif()["ia_espera"] * RONDA_SEG / 100.0
 
     def _comerciante_ia(self, dt):
         """El comerciante (IA) va dejando pistas falsas por la aldea."""
@@ -1136,8 +1168,7 @@ class Partida:
     def iniciar_sueno(self):
         """De noche el detective no actúa: camina a su casa, se acuesta y piensa mientras el comerciante deja pistas."""
         self.dormido_ronda = self.ronda
-        casa = next((c for c in self.mundo.casas if "detective" in c.get("rol", "")), None)
-        px, pz = casa["puerta"] if casa else (-16.85, -11.0)
+        px, pz = self._puerta_detective()
         n = math.hypot(px, pz) or 1.0
         # los pensamientos se dicen uno tras otro, y el cuarto dura lo que duran sus voces
         pens, u = [], 0.6

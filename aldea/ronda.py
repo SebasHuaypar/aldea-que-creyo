@@ -80,7 +80,7 @@ def a_casa(a, dt, mundo):
     r["t"] += dt
     if math.hypot(a.casa[0] - a.x, a.casa[1] - a.z) < 1.5 or r["t"] > 15.0:
         return True
-    _andar(a, r, a.casa, dt, mundo, LLEGAR)
+    andar(a, r, a.casa, dt, mundo, LLEGAR)
     return False
 
 
@@ -110,7 +110,7 @@ def caminar(a, dt, mundo):
         r["av"] = None
         a.mover(0, 0, dt, mundo)
         return
-    _andar(a, r, (px, pz), dt, mundo, LLEGAR if r["llegando"] else PASO)
+    andar(a, r, (px, pz), dt, mundo, LLEGAR if r["llegando"] else PASO)
 
 
 # ---------------------------------------------------------------------- caminar sin atascarse
@@ -162,9 +162,10 @@ def _rumbo(a, tx, tz, mundo, r):
     return dx, dz                               # nada libre: insiste (si no avanza, se prueba por el otro lado)
 
 
-def _andar(a, r, destino, dt, mundo, factor):
-    """Caminar hacia destino. El rodeo grande lo da la guía (muralla, vallas, casas); el chico, _rumbo (arbustos,
-    árboles, esquinas). Si aun así lleva un segundo sin avanzar, da unos pasos de costado por el otro lado."""
+def andar(a, r, destino, dt, mundo, factor):
+    """Caminar hacia destino sin atascarse (la usan los chismosos de ronda y el detective rival; r es un dict
+    donde se guarda el camino de cada uno). El rodeo grande lo da la guía (muralla, vallas, casas); el chico,
+    _rumbo (arbustos, árboles, esquinas). Si aun así lleva un segundo sin avanzar, da unos pasos de costado."""
     r["paso_t"] = r.get("paso_t", 0.0) - dt
     if r["paso_t"] <= 0:                    # el rodeo grande se vuelve a pedir cada medio segundo
         g = mundo.guia.paso((a.x, a.z), destino)
