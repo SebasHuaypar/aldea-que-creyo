@@ -710,7 +710,7 @@ class Interfaz:
             circulo(ANCHO / 2 - w_ / 2 + 14, y + 10, 4, (*col[:3], a), 10)
             self.chico.centrado(texto, ANCHO / 2, y, (1, 1, 1, a))
             y -= 29
-        self.chico.dibujar(f"{NOMBRES[camaras.modo]}  [F1 F2 F3 / C]   ·   {fps:.0f} FPS", 14, ALTO - 26,
+        self.chico.dibujar(f"{NOMBRES[camaras.modo]}  [F1 F3 / C]   ·   {fps:.0f} FPS", 14, ALTO - 26,
                            (1, 1, 1, 0.55))
         self.minimapa(partida, camaras.yaw)
         if partida.tormenta_t > 0:
@@ -1571,7 +1571,7 @@ class Interfaz:
         self.mini.dibujar("CONTROLES", x0 + 28, y0 + 22, (1, 0.85, 0.5, 1))
         filas = [("W A S D", "mover"), ("Shift", "correr"), ("Espacio", "saltar"), ("Ratón", "mirar"),
                  ("E", "recoger · chisme · vender · interrogar · analizar"), ("Z X V · F", "trampas y máscara (de noche)"),
-                 ("B", "botas veloces"), ("1  2  3", "responder el análisis"), ("F1  F2  F3", "cámaras")]
+                 ("B", "botas veloces"), ("1  2  3", "responder el análisis"), ("F1  F3", "cámara: primera o tercera persona")]
         y = y0 + 54
         for tecla, texto in filas:
             ancho = self.chico.ancho(tecla) + 18

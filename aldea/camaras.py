@@ -1,15 +1,15 @@
-"""Las tres cámaras del juego.
+"""Las dos cámaras del juego (F1 y F3; C alterna entre ellas).
 
 1 = primera persona (ves tus brazos; mirando abajo ves tu cuerpo y pies; arriba, el cielo)
-2 = segunda persona (cámara delante de ti, como un retrovisor: caminas hacia ella)
 3 = tercera persona (dron que te sigue desde arriba, como en los juegos clásicos)
+(La segunda persona, una cámara delante del jugador como un retrovisor, se quitó.)
 """
 import math
 from OpenGL.GLU import gluLookAt
 from .mundo import altura
 
-PRIMERA, SEGUNDA, TERCERA = 1, 2, 3
-NOMBRES = {PRIMERA: "Primera persona", SEGUNDA: "Segunda persona (retrovisor)", TERCERA: "Tercera persona (dron)"}
+PRIMERA, TERCERA = 1, 3
+NOMBRES = {PRIMERA: "Primera persona", TERCERA: "Tercera persona (dron)"}
 
 
 class Camara:
@@ -73,19 +73,20 @@ class Camaras:
     def cambiar(self, modo, jugador):
         if modo == self.modo:
             return
-        if modo in (PRIMERA, SEGUNDA) and self.modo == TERCERA:
+        if modo == PRIMERA and self.modo == TERCERA:
             # empezar mirando hacia donde miraba el jugador
             self.yaw = jugador.yaw
         self.modo = modo
 
     def siguiente(self, jugador):
-        self.cambiar(self.modo % 3 + 1, jugador)
+        self.cambiar(TERCERA if self.modo == PRIMERA else PRIMERA, jugador)
 
-    def necesita_raton_capturado(self):
-        return self.modo in (PRIMERA, SEGUNDA)
+    def mira_con_raton(self):
+        """En primera persona el ratón mueve la mirada (en tercera, la cámara se gira con clic derecho o Q y R)."""
+        return self.modo == PRIMERA
 
     def mirar(self, dx, dy):
-        """Movimiento del ratón: gira al jugador (1ª y 2ª persona)."""
+        """Movimiento del ratón: gira al jugador (primera persona)."""
         dx, dy = max(-60, min(60, dx)), max(-60, min(60, dy))     # ignora saltos bruscos del cursor
         self.yaw = (self.yaw - dx * 0.16) % 360
         self.pitch = max(-62.0, min(70.0, self.pitch - dy * 0.14))
@@ -112,19 +113,12 @@ class Camaras:
             return self.orbital.vista()
         ex, ey, ez = self.ojo(jugador)
         yaw, pitch = math.radians(self.yaw), math.radians(self.pitch)
-        if self.modo == PRIMERA:
-            fx, fz = math.sin(yaw), math.cos(yaw)
-            cx, cy, cz = ex + fx * 0.08, ey, ez + fz * 0.08
-            dx = math.sin(yaw) * math.cos(pitch)
-            dy = math.sin(pitch)
-            dz = math.cos(yaw) * math.cos(pitch)
-            return (cx, cy, cz), (cx + dx, cy + dy, cz + dz)
-        # segunda persona: cámara delante, mirando al jugador (retrovisor)
-        d = 4.2
         fx, fz = math.sin(yaw), math.cos(yaw)
-        cx, cz = jugador.x + fx * d, jugador.z + fz * d
-        cy = max(jugador.y + jugador.hs + 1.9 + math.sin(pitch) * 2.5, altura(cx, cz) + 1.2)
-        return (cx, cy, cz), (jugador.x, jugador.y + 1.25 * jugador.escala, jugador.z)
+        cx, cy, cz = ex + fx * 0.08, ey, ez + fz * 0.08
+        dx = math.sin(yaw) * math.cos(pitch)
+        dy = math.sin(pitch)
+        dz = math.cos(yaw) * math.cos(pitch)
+        return (cx, cy, cz), (cx + dx, cy + dy, cz + dz)
 
     def aplicar(self, jugador, mezcla=None):
         """mezcla = (peso, ojo, mira): acerca la cámara a otro plano (la venta de un amuleto)."""
@@ -141,5 +135,4 @@ class Camaras:
         if self.modo == TERCERA:
             return self.orbital.direccion_adelante()
         y = math.radians(self.yaw)
-        s = 1.0 if self.modo == PRIMERA else -1.0     # en 2ª persona la cámara mira hacia atrás
-        return s * math.sin(y), s * math.cos(y)
+        return math.sin(y), math.cos(y)

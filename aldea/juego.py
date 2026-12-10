@@ -19,7 +19,7 @@ from OpenGL.GLU import gluPerspective
 
 from . import audio, cuarto, guion, malla, modelo, reglas, ronda, venta
 from .ajustes import A, CALIDADES
-from .camaras import Camaras, PRIMERA, SEGUNDA, TERCERA
+from .camaras import Camaras, PRIMERA, TERCERA
 from .config import ANCHO, ALTO, FPS
 from .interfaz import Interfaz
 from .finales import FINALES as FINALES_CINE
@@ -129,7 +129,7 @@ class Juego:
         if rol or self.captura and args.get('camara'):
             self.nueva_partida('detective' if rol == 2 else 'comerciante')
             if 'camara' in args:
-                self.camaras.cambiar(int(args['camara']), self.partida.jugador)
+                self.camaras.cambiar(PRIMERA if int(args['camara']) == 1 else TERCERA, self.partida.jugador)
                 self._capturar_raton()
             if 'x' in args:
                 self.partida.jugador.x, self.partida.jugador.z = args['x'], args['z']
@@ -236,9 +236,11 @@ class Juego:
         self._capturar_raton()
 
     def _capturar_raton(self):
-        capturar = self.estado == 'jugando' and not self.pausa and self.camaras.necesita_raton_capturado() \
-            and self.partida and self.partida.fase == 'jugando' and not self.partida.intro and not self.captura and not self.partida.quiz \
-            and not self.como
+        """Mientras se juega (en primera o en tercera persona, y también en la intro y el final) el cursor no se ve
+        y el ratón queda dentro de la ventana. Aparece en la pausa (Esc), en el menú, en el análisis del detective
+        (se responde con clic) y en la tarjeta de «Cómo se juega»."""
+        capturar = self.estado == 'jugando' and not self.pausa and self.partida is not None and not self.captura \
+            and not self.partida.quiz and not self.como
         pygame.event.set_grab(bool(capturar))
         pygame.mouse.set_visible(not capturar)
         if capturar:
@@ -343,7 +345,7 @@ class Juego:
             elif e.type == pygame.MOUSEBUTTONUP and e.button == 3:
                 self.arrastrando = False
             elif e.type == pygame.MOUSEMOTION:
-                if self.estado == 'jugando' and not self.pausa and self.camaras.necesita_raton_capturado() and p.fase == 'jugando' \
+                if self.estado == 'jugando' and not self.pausa and self.camaras.mira_con_raton() and p.fase == 'jugando' \
                         and not p.intro and not p.quiz:
                     self.camaras.mirar(*e.rel)
                 elif self.arrastrando:
@@ -446,10 +448,10 @@ class Juego:
             elif k in (pygame.K_2, pygame.K_KP2):
                 self.nueva_partida('detective')
             return
-        if k in (pygame.K_F1, pygame.K_F2, pygame.K_F3, pygame.K_c) and p and p.mascara > 0:
+        if k in (pygame.K_F1, pygame.K_F3, pygame.K_c) and p and p.mascara > 0:
             p.aviso("Con la máscara puesta solo ves por sus agujeros.", 2.0, (1, 0.8, 0.6))
-        elif k in (pygame.K_F1, pygame.K_F2, pygame.K_F3):
-            self.camaras.cambiar({pygame.K_F1: PRIMERA, pygame.K_F2: SEGUNDA, pygame.K_F3: TERCERA}[k], p.jugador)
+        elif k in (pygame.K_F1, pygame.K_F3):
+            self.camaras.cambiar(PRIMERA if k == pygame.K_F1 else TERCERA, p.jugador)
             self._capturar_raton()
         elif k == pygame.K_c:
             self.camaras.siguiente(p.jugador)
@@ -1167,7 +1169,7 @@ class Juego:
 
 def leer_argumentos(argv):
     """Banderas de prueba: --captura f.png --hora h --yaw g --dist m --pitch g --x m --z m
-    --camara 1|2|3 --rol 1|2 --final 1..6 --bot 1|2 --sin-audio --log-audio (muestra cada sonido)
+    --camara 1|3 --rol 1|2 --final 1..6 --bot 1|2 --sin-audio --log-audio (muestra cada sonido)
     --intro s (la intro animada del rol en el segundo s)
     --final: 1 comerciante gana · 2 comerciante pierde (tiempo) · 3 detective gana · 4 detective pierde (tiempo)
     · 5 comerciante sin credibilidad · 6 detective sin credibilidad. Antes de cada final se ve su remate;
