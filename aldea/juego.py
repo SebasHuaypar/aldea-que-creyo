@@ -103,7 +103,6 @@ class Juego:
         self.camaras.orbital.pitch = args.get('pitch', 50.0)
         self.tiempo = 0.0
         self.corriendo = True
-        self.arrastrando = False
         self.estado = 'menu'
         self.partida = None
         self.vendedores = []
@@ -200,8 +199,8 @@ class Juego:
                 self.intro.adelantar(self.args['intro'])
         self.camaras.yaw = jugador.yaw
         self.camaras.pitch = 0.0
-        self.camaras.modo = TERCERA
-        self._con_mascara, self._modo_sin_mascara = False, TERCERA
+        self.camaras.modo = PRIMERA                 # la partida empieza en primera persona (F3 o C: tercera)
+        self._con_mascara, self._modo_sin_mascara = False, PRIMERA
         self.remate = None              # el momento antes del final (ver _rematar)
         self.camaras.orbital.objetivo[:] = [jugador.x, jugador.y + 1.2, jugador.z]
         self.estado = 'jugando'
@@ -340,16 +339,14 @@ class Juego:
                         p.responder(i)
                 else:
                     q['espera'] = 0.0
-            elif self.estado == 'jugando' and e.type == pygame.MOUSEBUTTONDOWN and e.button == 3:
-                self.arrastrando = True
-            elif e.type == pygame.MOUSEBUTTONUP and e.button == 3:
-                self.arrastrando = False
             elif e.type == pygame.MOUSEMOTION:
-                if self.estado == 'jugando' and not self.pausa and self.camaras.mira_con_raton() and p.fase == 'jugando' \
-                        and not p.intro and not p.quiz:
+                jugando = self.estado == 'jugando' and not self.pausa and not self.como and p.fase == 'jugando' \
+                    and not p.intro and not p.quiz and not p.sueno
+                if jugando and self.camaras.mira_con_raton():
                     self.camaras.mirar(*e.rel)
-                elif self.arrastrando:
-                    self.camaras.orbital.girar(-e.rel[0] * 0.35, e.rel[1] * 0.25)
+                elif jugando and not p.venta:       # tercera persona: el ratón gira la cámara, sin mantener ningún botón
+                    dx, dy = max(-60, min(60, e.rel[0])), max(-60, min(60, e.rel[1]))
+                    self.camaras.orbital.girar(-dx * 0.25, dy * 0.18)
             elif e.type == pygame.MOUSEWHEEL and self.camaras.modo == TERCERA:
                 self.camaras.orbital.acercar(e.y * 1.6)
 
