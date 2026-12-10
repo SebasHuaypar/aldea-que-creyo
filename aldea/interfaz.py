@@ -547,7 +547,7 @@ class Interfaz:
         t = s["t"]
         if p.en_cuarto():
             u = t - 5.2
-            frases = guion.PENSAMIENTOS[min(3, s["ronda"])]
+            frases = guion.PENSAMIENTOS[s["noche"]]
             cabeza = self.proyectar(0.0, 1.45, -2.45) or (ANCHO / 2, ALTO / 2)
             for n, f in enumerate(frases):
                 u0, dur = s["pens"][n]          # cuándo empieza y cuánto dura su voz (ver reglas.iniciar_sueno)
@@ -555,7 +555,7 @@ class Interfaz:
                 if u0 <= u < u0 + dur:
                     if not s.setdefault("voz", set()) >= {n}:
                         s["voz"].add(n)
-                        audio.narrar(f"pensamiento_{min(3, s['ronda'])}_{n + 1}")
+                        audio.narrar(f"pensamiento_{s['noche']}_{n + 1}")
                     a = max(0.0, min(1.0, (u - u0) / 0.6, (u0 + dur - u) / 0.6))
                     sube = 8 * (1 - min(1.0, (u - u0) / 0.6))
                     lineas = self._partir(f, 44)
@@ -1529,7 +1529,7 @@ class Interfaz:
             ("NOCHE", "Junta materiales (E) y deja trampas (Z X V). Si un chismoso con antorcha te va a ver, "
              "ponte la máscara (F)", "pista_huella"),
             ("MAÑANA", "Los aldeanos encuentran tus pistas. Cuéntales el chisme (E) para que corra el rumor", None),
-            ("TARDE", "Quien cree en la Bestia te compra un amuleto (E). Junta $280 antes de la tercera noche",
+            ("TARDE", "Quien cree en la Bestia te compra un amuleto (E). Junta $280 antes de la noche final",
              "amuleto")]),
         "detective": ("Cómo se juega: el detective", (0.5, 0.85, 1.0), [
             ("NOCHE", "Duermes. Mientras tanto, el comerciante deja pistas falsas en los caminos", "pista_aullido"),

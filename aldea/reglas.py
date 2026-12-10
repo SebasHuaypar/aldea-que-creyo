@@ -31,13 +31,20 @@ PERSONALIDADES = {   # umbral = cuántas pistas distintas hacen falta para conve
     "bromista": dict(umbral=99, contagia=1.0, compra=False, texto="Bromista: no cree, pero lo propaga"),
     "normal": dict(umbral=2, contagia=0.6, compra=True, texto="Aldeano: se convence con 2 pistas"),
 }
-RONDA_SEG = 100.0
-FASES = ((0.0, 0.26, "noche"), (0.26, 0.56, "manana"), (0.56, 0.76, "regreso"), (0.76, 1.01, "plaza"))
+# La partida dura 5 minutos: 2 rondas de 150 s. Cada ronda empieza de noche:
+# noche 54 s · mañana 30 s · tarde 30 s · anochecer 36 s (FASES va en fracciones de la ronda).
+RONDA_SEG = 150.0
+FASES = ((0.0, 0.36, "noche"), (0.36, 0.56, "manana"), (0.56, 0.76, "regreso"), (0.76, 1.01, "plaza"))
+# Configuración anterior, por si acaso: 3 rondas de 100 s (noche 26 s · mañana 30 s · tarde 20 s · anochecer 24 s).
+# Para volver basta con estas tres líneas (la luz del amanecer, el suceso y las narraciones se acomodan solos):
+# RONDA_SEG = 100.0
+# FASES = ((0.0, 0.26, "noche"), (0.26, 0.56, "manana"), (0.56, 0.76, "regreso"), (0.76, 1.01, "plaza"))
+# RONDAS = 3
 EVENTOS = ("tormenta", "duda")
 DURACION_TORMENTA = 22.0
 PLAZA_SPOTS = [(0, 3.5), (4.5, 5), (-4.5, 5), (7, -2), (-7, -2), (0, -9), (3.5, -14), (-3.5, -19),
                (2, -23), (-14, 5), (-11.5, 8), (11.5, 7), (8, 11), (-8, 11), (0, 13)]
-RONDAS = 3
+RONDAS = 2                  # (antes 3: ver la configuración anterior junto a RONDA_SEG)
 DEUDA = 280
 # Credibilidad del comerciante (de 100 a 0): la pierde si un chismoso de ronda lo reconoce de noche o si el detective
 # le desmiente una pista (tres desmentidas siguen bastando para perder). A 0, pierde la partida.
@@ -47,11 +54,11 @@ CRED_VISTO, CRED_DESMENTIDA = 15, 34
 # ronda de noche (ver ronda.py).
 DIFICULTADES = {
     "facil":   dict(nombre="Fácil",   troncos=9, barro=5, huesos=5, precio=1.2, ia_analisis=9.0, ia_espera=1.35,
-                    ia_pistas=(7.0, 12.0), analisis=6.0, quiz_t=22.0, rondas=1),
+                    ia_pistas=(7.0, 12.0), analisis=6.0, quiz_t=22.0, rondas=2),
     "normal":  dict(nombre="Normal",  troncos=7, barro=4, huesos=4, precio=1.0, ia_analisis=7.0, ia_espera=1.0,
-                    ia_pistas=(5.0, 9.0), analisis=8.0, quiz_t=16.0, rondas=2),
+                    ia_pistas=(5.0, 9.0), analisis=8.0, quiz_t=16.0, rondas=3),
     "dificil": dict(nombre="Difícil", troncos=5, barro=3, huesos=3, precio=0.75, ia_analisis=5.5, ia_espera=0.75,
-                    ia_pistas=(3.5, 6.0), analisis=10.0, quiz_t=11.0, rondas=3),
+                    ia_pistas=(3.5, 6.0), analisis=10.0, quiz_t=11.0, rondas=4),
 }
 
 
@@ -231,7 +238,8 @@ class Partida:
         self.narracion_saltada = False
         self.jugado = 0.0                   # segundos de partida (para el resumen final)
         # un suceso inesperado por partida: tormenta (borra una pista) o duda (un aldeano deja de creer)
-        self.evento = dict(tipo=self.rng.choice(EVENTOS), ronda=self.rng.choice((2, 3)), f=self.rng.uniform(0.32, 0.5), hecho=False)
+        self.evento = dict(tipo=self.rng.choice(EVENTOS), ronda=self.rng.choice(range(2, RONDAS + 1)),
+                           f=self.rng.uniform(FASES[0][1] + 0.06, 0.5), hecho=False)     # de mañana
         self.tormenta_t = 0.0
         # detective: errores que puede cometer antes de perder. Comerciante: de 100 a 0 (ver CRED_VISTO)
         self.credibilidad = 3 if rol == "detective" else 100
@@ -766,20 +774,28 @@ class Partida:
             audio.efecto("mascara")
 
     def _salir_ronda(self):
-        """Quiénes hacen la ronda esta noche (primero los chismosos) y dónde: cada uno vigila un camino de entrada
-        distinto (el más cercano a su casa), yendo y viniendo entre el anillo dorado, un punto camino adentro y
-        una valla que se puede romper. Así el comerciante elige: la entrada sin vigilar, esconderse o la máscara."""
+        """Quiénes hacen la ronda esta noche (primero los chismosos) y dónde. El último vigila la plaza y el barro
+        (el pozo y los charcos detrás de las casas); los demás, un camino de entrada distinto cada uno (el más
+        cercano a su casa), yendo y viniendo entre el anillo dorado, un punto camino adentro y una valla que se
+        puede romper. Así el comerciante elige: la entrada sin vigilar, esconderse o la máscara."""
         orden = sorted(self.aldeanos, key=lambda a: (a.personalidad != "chismoso", a.personalidad == "bromista",
                                                      self.rng.random()))
         entradas = [tuple(e) for e in self.mundo.entradas]
         self.rng.shuffle(entradas)
-        for k, a in enumerate(orden[:min(dif()["rondas"], len(entradas))]):
-            ex, ez = min(entradas, key=lambda e: (e[0] - a.casa[0]) ** 2 + (e[1] - a.casa[1]) ** 2)
-            entradas.remove((ex, ez))
-            n = math.hypot(ex, ez) or 1.0
-            adentro = (ex - ex / n * 9.0, ez - ez / n * 9.0)
-            vallas = [(t["x"], t["z"]) for t in self.tramos if t["junto"] and (t["x"] - ex) ** 2 + (t["z"] - ez) ** 2 < 20 ** 2]
-            puntos = [(ex, ez), adentro] + ([self.rng.choice(vallas)] if vallas else [])
+        n_ronda = min(dif()["rondas"], len(entradas) + 1)
+        for k, a in enumerate(orden[:n_ronda]):
+            if k == n_ronda - 1:
+                plaza = [p for p in PLAZA_SPOTS if p[0] ** 2 + p[1] ** 2 < 12 ** 2]
+                barro = sorted((r for r in self.recursos if r.tipo == "barro" and r.x ** 2 + r.z ** 2 < 18 ** 2),
+                               key=lambda r: r.x ** 2 + r.z ** 2)[:2]
+                puntos = [self.rng.choice(plaza)] + [(r.x, r.z) for r in barro] + [self.rng.choice(plaza)]
+            else:
+                ex, ez = min(entradas, key=lambda e: (e[0] - a.casa[0]) ** 2 + (e[1] - a.casa[1]) ** 2)
+                entradas.remove((ex, ez))
+                n = math.hypot(ex, ez) or 1.0
+                adentro = (ex - ex / n * 9.0, ez - ez / n * 9.0)
+                vallas = [(t["x"], t["z"]) for t in self.tramos if t["junto"] and (t["x"] - ex) ** 2 + (t["z"] - ez) ** 2 < 20 ** 2]
+                puntos = [(ex, ez), adentro] + ([self.rng.choice(vallas)] if vallas else [])
             puntos = [(x + self.rng.uniform(-1.2, 1.2), z + self.rng.uniform(-1.2, 1.2)) for x, z in puntos]
             # la primera noche salen más tarde: antes hay que aprender a caminar
             ronda.salir(a, puntos, (6.0 if self.ronda == 1 else 1.5) + 2.0 * k + self.rng.uniform(0.0, 1.0))
@@ -876,6 +892,11 @@ class Partida:
             self._comerciante_ia(dt)
             self._desmentir(dt, manteniendo_e)
 
+    def noche_guion(self):
+        """Qué textos y voces de guion.NOCHES y guion.PENSAMIENTOS tocan en esta ronda (hay para 3 noches): la
+        primera ronda usa los primeros y la última siempre los de «la última noche»."""
+        return 3 if self.ronda >= RONDAS else min(3, self.ronda)
+
     def fase_dia(self):
         f = self.t / RONDA_SEG
         for (a, b, nombre) in FASES:
@@ -889,12 +910,14 @@ class Partida:
         return max(0.0, min(1.0, self.tormenta_t / 3.0, (DURACION_TORMENTA - self.tormenta_t) / 3.0 + 0.05))
 
     def hora_ambiente(self):
-        """0 = día, 0.5 = atardecer, 1 = noche. Cada ronda empieza de noche (los aldeanos duermen)."""
+        """0 = día, 0.5 = atardecer, 1 = noche. Cada ronda empieza de noche (los aldeanos duermen) y amanece
+        alrededor del fin de la noche: desde un poco antes hasta un poco después."""
         f = self.t / RONDA_SEG
-        if f < 0.2:
+        amanece = FASES[0][1] - 0.06
+        if f < amanece:
             h = 1.0
-        elif f < 0.3:
-            h = 1.0 - (f - 0.2) / 0.1
+        elif f < amanece + 0.1:
+            h = 1.0 - (f - amanece) / 0.1
         elif f < 0.56:
             h = 0.0
         elif f < 0.76:
@@ -958,8 +981,8 @@ class Partida:
                     a.sale_en = self.rng.uniform(0.0, 7.0)
                 self.aviso("Cae la tarde: los aldeanos vuelven del trabajo por los caminos.", 5.0, (1.0, 0.85, 0.5))
             elif fase == "plaza":
-                audio.narrar(f"noche_{self.ronda}")
-                self.aviso(guion.NOCHES[self.ronda], 6.0, (0.85, 0.85, 1.0))
+                audio.narrar(f"noche_{self.noche_guion()}")
+                self.aviso(guion.NOCHES[self.noche_guion()], 6.0, (0.85, 0.85, 1.0))
                 self.aviso("Los aldeanos se reúnen en la plaza. ¡Es hora de vender (o de interrogar)!", 5.0, (0.8, 0.9, 1.0))
         for a in self.aldeanos:
             if a.dormido:
@@ -1109,13 +1132,13 @@ class Partida:
         n = math.hypot(px, pz) or 1.0
         # los pensamientos se dicen uno tras otro, y el cuarto dura lo que duran sus voces
         pens, u = [], 0.6
-        for i, texto in enumerate(guion.PENSAMIENTOS[min(3, self.ronda)], 1):
-            d = audio.duracion(f"voces/narrador/pensamiento_{min(3, self.ronda)}_{i}") or max(3.0, 0.07 * len(texto) + 0.8)
+        for i, texto in enumerate(guion.PENSAMIENTOS[self.noche_guion()], 1):
+            d = audio.duracion(f"voces/narrador/pensamiento_{self.noche_guion()}_{i}") or max(3.0, 0.07 * len(texto) + 0.8)
             pens.append((u, d))
             u += d + 0.9
         largo = max(6.8, u + 0.4)
         self.sueno = dict(t=0.0, puerta=(px, pz), inicio=(px - px / n * 9.0, pz - pz / n * 9.0),
-                          tele=False, adelanto=False, ronda=self.ronda, pens=pens, largo=largo)
+                          tele=False, adelanto=False, ronda=self.ronda, noche=self.noche_guion(), pens=pens, largo=largo)
         self.analizando = None
 
     def alfa_sueno(self):
