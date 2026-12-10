@@ -62,6 +62,8 @@ class Modelo:
                 for i in range(1, len(idx) - 1):
                     grupos.setdefault(actual, []).extend((idx[0], idx[i], idx[i + 1]))
         self.grupos = []     # (nombre, lista, textura, color)
+        self.caja = (tuple(min(p[i] for p in v) for i in range(3)), tuple(max(p[i] for p in v) for i in range(3))) \
+            if v else ((0, 0, 0), (1, 1, 1))
         for nombre, vertices in grupos.items():
             if not vertices:
                 continue

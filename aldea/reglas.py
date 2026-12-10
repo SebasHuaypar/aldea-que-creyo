@@ -1150,10 +1150,9 @@ class Partida:
         if paso:
             texto = f"{texto}  ·  {paso[2]}"
         if self.ronda == 1 and self.recorrido < 8.0 and self.reloj < 40:
-            return ("Camina con W A S D hacia la flecha celeste (Shift corre · Espacio salta · ratón mira)", destino)
+            return ("Camina con W A S D hacia la flecha  ·  Shift corre", destino)
         if self.rol == "detective" and self.ronda == 1 and self.desmentidas == 0 and not any(q.revelada for q in self.activas()):
-            return ("Tu meta: desmentir 3 pistas falsas antes de que la aldea se convenza. El comerciante las deja "
-                    "de noche en los caminos de entrada: ve hacia la flecha y busca", destino)
+            return ("Desmiente 3 pistas falsas: búscalas en los caminos", destino)
         return texto, destino
 
     def _objetivo(self):
@@ -1166,11 +1165,11 @@ class Partida:
             atacada = [q for q in self.activas() if q.progreso > 0]
             if atacada:
                 q = atacada[0]
-                return (f"¡El detective analiza tu {q.tipo}! Corre a reforzarla (E, cuesta 1 tronco)", (q.x, q.z))
+                return (f"¡Refuerza tu {q.tipo}! (E · 1 tronco)", (q.x, q.z))
             listos = self.clientes_listos()
             if listos:
                 a = min(listos, key=dist)
-                return (f"{a.nombre} cree en la Bestia: véndele un amuleto (E) por ${self.precio(a)}", (a.x, a.z))
+                return (f"Véndele un amuleto a {a.nombre} (E)  ·  ${self.precio(a)}", (a.x, a.z))
             inv = self.inv
             vivas = {q.tipo for q in self.activas()}
             e = self.entrada_cercana()
@@ -1185,7 +1184,7 @@ class Partida:
                 r = self.cercano([x for x in self.recursos if x.activo and x.tipo in cortos], j.x, j.z, 999)
                 tipo = r.tipo if r else cortos[0]
                 para = next((t for t in faltan if tipo in RECETAS[t]), faltan[0])
-                return (f"Recoge {tipo} (E) en {r.zona if r else LUGAR_INSUMO[tipo]}: te falta para {UNA[para]}",
+                return (f"Recoge {tipo} (E) en {r.zona if r else LUGAR_INSUMO[tipo]}",
                         (r.x, r.z) if r else None)
             if fase == "noche":
                 opciones = []
@@ -1195,46 +1194,43 @@ class Partida:
                     if t == "destrozo":
                         tr = self.tramo_sugerido()
                         if tr:
-                            opciones.append(((tr["x"], tr["z"]), "Los aldeanos duermen: rompe la valla marcada en rojo "
-                                             "junto al camino (V). Será tu destrozo"))
+                            opciones.append(((tr["x"], tr["z"]), "Rompe la valla marcada en rojo (V)"))
                     else:
-                        opciones.append((e, f"Los aldeanos duermen: nadie te ve. Deja {UNA[t]} ({tecla[t]}) en el anillo "
-                                         f"dorado de un camino de entrada (3 pistas distintas = la aldea entera cree)"))
+                        opciones.append((e, f"Deja {UNA[t]} ({tecla[t]}) en un anillo dorado"))
                 if opciones:
                     destino, texto = min(opciones, key=lambda o: (o[0][0] - j.x) ** 2 + (o[0][1] - j.z) ** 2)
                     return texto, destino
                 rec = recoger()
                 if rec:
                     return rec
-                return ("Tus pistas están puestas. Al amanecer los aldeanos las encontrarán: luego cuéntales el chisme", None)
+                return ("Pistas listas: espera al amanecer", None)
             sin_oir = self.sin_chisme()
             if sin_oir:
                 a = min(sin_oir, key=dist)
-                return (f"Cuéntale el chisme a {a.nombre} (E): que repita lo de tus pistas", (a.x, a.z))
+                return (f"Cuéntale el chisme a {a.nombre} (E)", (a.x, a.z))
             rec = recoger()
             if rec:
                 return rec
             if ald:
                 a = min(ald, key=dist)
-                return ("Sigue hablando con los aldeanos: el rumor se contagia entre ellos", (a.x, a.z))
-            return ("Espera a que se haga de noche para dejar más pistas", None)
+                return ("Habla con los aldeanos: el rumor se contagia", (a.x, a.z))
+            return ("Espera la noche para dejar más pistas", None)
         # detective
         reveladas = [q for q in self.activas() if q.revelada and self.reloj >= q.bloqueada]
         if reveladas:
             q = min(reveladas, key=dist)
-            return (f"Ve a la pista de {q.tipo} y pulsa E para analizarla (responde bien para desmentirla)", (q.x, q.z))
+            return (f"Analiza la pista de {q.tipo} (E)", (q.x, q.z))
         bloqueadas = [q for q in self.activas() if q.revelada and self.reloj < q.bloqueada]
         if fase in ("noche", "manana"):
             if bloqueadas:
                 q = min(bloqueadas, key=lambda q: q.bloqueada)
-                return (f"Fallaste con la {q.tipo}: podrás reintentarla en {int(q.bloqueada - self.reloj) + 1} s. "
-                        "Mientras, busca otras pistas en los caminos", self.entrada_cercana())
-            return ("El comerciante deja pistas de noche. Recorre los caminos de entrada y búscalas", self.entrada_cercana())
+                return (f"Reintenta la {q.tipo} en {int(q.bloqueada - self.reloj) + 1} s  ·  busca otras", self.entrada_cercana())
+            return ("Busca pistas en los caminos de entrada", self.entrada_cercana())
         sin = [a for a in ald if not a.interrogado]
         if sin:
             a = min(sin, key=dist)
-            return (f"Interroga a {a.nombre} (E): puede haber visto algo raro", (a.x, a.z))
+            return (f"Interroga a {a.nombre} (E)", (a.x, a.z))
         if ald:
             a = min(ald, key=dist)
-            return (f"Sigue buscando: habla otra vez con {a.nombre} o revisa los caminos", (a.x, a.z))
+            return (f"Habla otra vez con {a.nombre} o revisa los caminos", (a.x, a.z))
         return ("Revisa los caminos de entrada", self.entrada_cercana())

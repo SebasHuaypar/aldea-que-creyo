@@ -915,6 +915,7 @@ class Juego:
 
     def _interfaz(self):
         ui = self.ui
+        ui.real, ui.tex = self.real, self.tex
         ui.inicio()
         if self.estado == 'menu':
             self.tarjeta = ui.menu(self.tiempo, self._raton_logico())

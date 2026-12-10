@@ -338,42 +338,27 @@ class Interfaz:
     FASE_COLOR = {"noche": (0.55, 0.65, 1.0), "manana": (1.0, 0.85, 0.4), "regreso": (1.0, 0.62, 0.32), "plaza": (0.7, 0.6, 1.0)}
 
     def objetivo(self, partida, camaras):
-        """Tarjeta superior central: momento del día, línea de la jornada, qué hacer ahora y brújula."""
+        """Tarjeta superior central, mínima: momento del día y una sola línea con lo que toca hacer."""
         texto, destino = partida.objetivo()
         fase = partida.fase_dia()
         col = self.FASE_COLOR[fase]
-        w = 540
+        if self.chico.ancho(texto) > 400:
+            while self.chico.ancho(texto + "…") > 400:
+                texto = texto[:-1]
+            texto = texto.rstrip() + "…"
+        w = max(300, self.chico.ancho(texto) + (110 if destino else 56))
         x0 = ANCHO / 2 - w / 2
-        lineas = []
-        actual = ""
-        for p in texto.split():
-            if self.chico.ancho(actual + " " + p) > w - 120:
-                lineas.append(actual)
-                actual = p
-            else:
-                actual = (actual + " " + p).strip()
-        lineas.append(actual)
-        lineas = lineas[:3]
-        h = 58 + 21 * len(lineas)
-        tarjeta(x0, 12, w, h)
-        # momento del día
-        icono_fase(fase, x0 + 24, 31, 7)
-        nombre, que = self.FASE_NOMBRE[fase]
-        self.medio.dibujar(nombre, x0 + 40, 17, (*col, 1))
-        self.chico.dibujar(f"·  {que}", x0 + 48 + self.medio.ancho(nombre), 21, (1, 1, 1, 0.55))
-        self.mini.dibujar(f"DÍA {partida.ronda} DE {reglas.RONDAS}", x0 + w - 104 - self.mini.ancho(f"DÍA {partida.ronda} DE {reglas.RONDAS}") + 20, 22, (1, 1, 1, 0.45))
-        # jornada: cuatro tramos redondeados y el momento actual
-        bx, bw, by = x0 + 18, w - 110, 49
-        f = partida.t / reglas.RONDA_SEG
-        for (a_, b_, n_) in reglas.FASES:
-            c = self.FASE_COLOR[n_]
-            rrect(bx + a_ * bw + 1, by, (min(b_, 1.0) - a_) * bw - 2, 4, 2, (*c, 0.9 if n_ == fase else 0.28))
-        circulo(bx + min(1.0, f) * bw, by + 2, 5, (1, 1, 1, 1), 14)
-        # qué hacer
-        y = 62
-        for ln in lineas:
-            self.chico.dibujar(ln, x0 + 18, y, (1, 1, 1, 0.95))
-            y += 21
+        tarjeta(x0, 12, w, 68, 16)
+        nombre = f"{self.FASE_NOMBRE[fase][0].upper()}  ·  DÍA {partida.ronda}/{reglas.RONDAS}"
+        icono_fase(fase, x0 + 24, 29, 5)
+        self.mini.dibujar(nombre, x0 + 36, 21, (*col, 1))
+        # jornada: línea fina con el momento actual
+        bx = x0 + 52 + self.mini.ancho(nombre)
+        bw = x0 + w - 20 - bx
+        f = min(1.0, partida.t / reglas.RONDA_SEG)
+        rrect(bx, 27, bw, 3, 1.5, (1, 1, 1, 0.12))
+        rrect(bx, 27, max(3.0, bw * f), 3, 1.5, (*col, 0.9))
+        self.chico.dibujar(texto, x0 + 20, 44, (1, 1, 1, 0.95))
         if destino:
             j = partida.jugador
             fx, fz = camaras.rumbo()
@@ -381,18 +366,17 @@ class Interfaz:
             guia = partida.paso_guia(destino) or destino
             tx, tz = guia[0] - j.x, guia[1] - j.z
             ang = math.atan2(-fz * tx + fx * tz, fx * tx + fz * tz)
-            ax, ay = x0 + w - 46, 12 + h / 2 + 6
-            circulo(ax, ay, 25, (1, 1, 1, 0.06), 28)
-            arco(ax, ay, 25, 2, 1.0, (0.4, 0.95, 1.0, 0.35))
+            ax, ay = x0 + w - 30, 54
             glDisable(GL_TEXTURE_2D)
             glColor4f(0.45, 0.95, 1.0, 1)
             glBegin(GL_TRIANGLE_FAN)
-            glVertex2f(ax + math.sin(ang) * 17, ay - math.cos(ang) * 17)
-            glVertex2f(ax + math.sin(ang + 2.5) * 11, ay - math.cos(ang + 2.5) * 11)
+            glVertex2f(ax + math.sin(ang) * 10, ay - math.cos(ang) * 10)
+            glVertex2f(ax + math.sin(ang + 2.5) * 7, ay - math.cos(ang + 2.5) * 7)
             glVertex2f(ax, ay)
-            glVertex2f(ax + math.sin(ang - 2.5) * 11, ay - math.cos(ang - 2.5) * 11)
+            glVertex2f(ax + math.sin(ang - 2.5) * 7, ay - math.cos(ang - 2.5) * 7)
             glEnd()
-            self.mini.centrado(f"{dist:.0f} m", ax, ay + 28, (0.7, 1, 1, 0.9))
+            d = f"{dist:.0f} m"
+            self.mini.dibujar(d, ax - 16 - self.mini.ancho(d), 47, (0.6, 0.95, 1, 0.85))
 
     def etiquetas_aldeanos(self, partida, camaras):
         """Nombre y personalidad sobre cada aldeano cercano, y un icono de lo que puedes hacer con él, que se ve
@@ -733,6 +717,62 @@ class Interfaz:
             glVertex2f(cx + rx * math.cos(a), cy + ry * math.sin(a))
         glEnd()
 
+    def modelo_icono(self, nombre, cx, cy, tam, apagado=False, giro=True):
+        """Dibuja un modelo 3D del juego en miniatura dentro de la interfaz (un icono vivo que gira despacio)."""
+        if not getattr(self, "real", None) or not getattr(self, "tex", None):
+            return False
+        from OpenGL.GL import (glViewport, glScissor, glClear, glLightfv, glLightModelfv, glRotatef, glTranslatef,
+                               glScalef, GL_SCISSOR_TEST, GL_DEPTH_BUFFER_BIT, GL_LIGHT0, GL_POSITION, GL_DIFFUSE,
+                               GL_AMBIENT, GL_LIGHT_MODEL_AMBIENT, GL_LIGHT1, GL_LIGHT2, GL_LIGHT3, GL_LIGHT4,
+                               GL_LIGHT5, GL_LIGHT6, GL_LIGHT7)
+        from OpenGL.GLU import gluPerspective
+        from . import modelo
+        m = modelo.cargar(nombre, self.tex)
+        (x0, y0, z0), (x1, y1, z1) = m.caja
+        rw, rh = self.real
+        sx, sy = rw / ANCHO, rh / ALTO
+        px, py, ps = int((cx - tam / 2) * sx), int(rh - (cy + tam / 2) * sy), max(1, int(tam * sy))
+        glViewport(px, py, ps, ps)
+        glEnable(GL_SCISSOR_TEST)
+        glScissor(px, py, ps, ps)
+        glClear(GL_DEPTH_BUFFER_BIT)
+        glMatrixMode(GL_PROJECTION)
+        glPushMatrix()
+        glLoadIdentity()
+        gluPerspective(28.0, 1.0, 0.1, 100.0)
+        glMatrixMode(GL_MODELVIEW)
+        glPushMatrix()
+        glLoadIdentity()
+        r = max(x1 - x0, y1 - y0, z1 - z0) or 1.0
+        glTranslatef(0, 0, -2.9)
+        glRotatef(26, 1, 0, 0)
+        glRotatef((self.tick * 40.0) % 360 if giro else 30.0, 0, 1, 0)
+        glScalef(1.3 / r, 1.3 / r, 1.3 / r)
+        glTranslatef(-(x0 + x1) / 2, -(y0 + y1) / 2, -(z0 + z1) / 2)
+        glEnable(GL_DEPTH_TEST)
+        glEnable(GL_LIGHTING)
+        for l in (GL_LIGHT1, GL_LIGHT2, GL_LIGHT3, GL_LIGHT4, GL_LIGHT5, GL_LIGHT6, GL_LIGHT7):
+            glDisable(l)
+        k = 0.35 if apagado else 1.0
+        glEnable(GL_LIGHT0)
+        glLightModelfv(GL_LIGHT_MODEL_AMBIENT, (0.45 * k, 0.45 * k, 0.5 * k, 1.0))
+        glLightfv(GL_LIGHT0, GL_POSITION, (0.4, 0.8, 0.6, 0.0))
+        glLightfv(GL_LIGHT0, GL_DIFFUSE, (0.9 * k, 0.88 * k, 0.8 * k, 1.0))
+        glLightfv(GL_LIGHT0, GL_AMBIENT, (0, 0, 0, 1))
+        glEnable(GL_TEXTURE_2D)
+        m.dibujar()
+        glDisable(GL_TEXTURE_2D)
+        glDisable(GL_LIGHTING)
+        glDisable(GL_DEPTH_TEST)
+        glPopMatrix()
+        glMatrixMode(GL_PROJECTION)
+        glPopMatrix()
+        glMatrixMode(GL_MODELVIEW)
+        glDisable(GL_SCISSOR_TEST)
+        glViewport(0, 0, rw, rh)
+        glEnable(GL_BLEND)
+        return True
+
     def _icono_insumo(self, k, cx, cy, a=1.0):
         """Dibujito de cada insumo: un tronco, un hueso o un charco de barro."""
         if k == "troncos":
@@ -750,23 +790,23 @@ class Interfaz:
             self._elipse(cx - 2.5, cy - 0.5, 4, 1.8, (0.66, 0.48, 0.3, a))
 
     def _hueco(self, k, x, y, lleno, brillo=0.0):
-        """Un insumo de la receta: a color si lo llevas, apagado si te falta."""
+        """Un insumo de la receta: su modelo 3D en miniatura; a color si lo llevas, apagado si te falta."""
         col = CLARO_RECURSO[k]
         if brillo > 0:
-            rect(x - 3, y - 3, 32, 30, (*col, 0.55 * brillo))
-        rect(x, y, 26, 24, (0, 0, 0, 0.5))
-        borde = (*col, 0.95) if lleno else (1, 1, 1, 0.16)
-        for bx, by, bw, bh in ((x, y, 26, 1), (x, y + 23, 26, 1), (x, y, 1, 24), (x + 25, y, 1, 24)):
-            rect(bx, by, bw, bh, borde)
-        self._icono_insumo(k, x + 13, y + 12, 1.0 if lleno else 0.3)
+            rrect(x - 3, y - 3, 36, 36, 10, (*col, 0.55 * brillo))
+        rrect(x, y, 30, 30, 8, (*col, 0.22) if lleno else (1, 1, 1, 0.05))
+        if not self.modelo_icono(reglas.MODELO_RECURSO[k], x + 15, y + 15, 34, apagado=not lleno, giro=False):
+            self._icono_insumo(k, x + 15, y + 15, 1.0 if lleno else 0.3)
+        if lleno:
+            circulo(x + 27, y + 4, 5, (0.45, 1, 0.6, 1), 10)
 
     def _lateral_noche(self, partida, x0, y0):
         """Una fila por trampa: su tecla, su nombre y sus insumos. Dorada si ya la puedes poner; visto si está puesta."""
         faltan = partida.plan_noche()[0]
         huecos = partida.huecos_noche()
         acento = (0.6, 0.72, 1.0)
-        w = 200
-        panel(x0, y0, w, 30 + 3 * 32, acento, 0.9)
+        w = 236
+        panel(x0, y0, w, 34 + 3 * 40, acento, 0.9)
         icono_fase("noche", x0 + 14, y0 + 13, 6)
         self.chico.dibujar("TRAMPAS", x0 + 28, y0 + 4, (*acento, 1))
         y = y0 + 30
@@ -775,19 +815,20 @@ class Interfaz:
             fila = huecos.get(tipo, [])
             lista = not puesta and all(ok for _, ok in fila)
             if lista:
-                rect(x0 + 4, y - 3, w - 8, 30, (1, 0.8, 0.3, 0.16 + 0.1 * math.sin(self.tick * 5)))
+                rrect(x0 + 6, y - 6, w - 12, 36, 10, (1, 0.8, 0.3, 0.16 + 0.1 * math.sin(self.tick * 5)))
             rect(x0 + 10, y, 24, 24, (1, 0.82, 0.35, 1) if lista else (0, 0, 0, 0.5))
             self.chico.dibujar(letra, x0 + 22 - self.chico.ancho(letra) / 2, y + 3, (0.12, 0.08, 0.02, 1) if lista
                                else (1, 1, 1, 0.35 if puesta else 0.85), sombra=not lista)
             nombre = (0.55, 1, 0.65, 1) if puesta else ((1, 0.88, 0.45, 1) if lista else (1, 1, 1, 0.9))
-            self.chico.dibujar(tipo, x0 + 42, y + 3, nombre)
+            self.modelo_icono(reglas.MODELO_PISTA[tipo], x0 + 56, y + 12, 36, apagado=not (lista or puesta))
+            self.chico.dibujar(tipo, x0 + 78, y + 3, nombre)
             if puesta:
-                self._check(x0 + 136, y + 6, (0.5, 1, 0.6, 1))
+                self._check(x0 + 172, y + 6, (0.5, 1, 0.6, 1))
             else:
                 for n, (k, ok) in enumerate(fila):
                     brillo = max(0.0, 1.0 - (self.tick - self._destello.get(k, -9)) / 0.8) if ok else 0.0
-                    self._hueco(k, x0 + 118 + n * 34, y, ok, brillo)
-            y += 32
+                    self._hueco(k, x0 + 152 + n * 38, y - 3, ok, brillo)
+            y += 40
 
     @staticmethod
     def _icono_amuleto(cx, cy, lleno):
@@ -818,7 +859,9 @@ class Interfaz:
         cuenta = f"{partida.vendidas} / {total}"
         self.chico.dibujar(cuenta, x0 + w - 12 - self.chico.ancho(cuenta), y0 + 4, (1, 1, 1, 0.9))
         for i in range(total):
-            self._icono_amuleto(x0 + 18 + (i % 11) * 19, y0 + 40 + (i // 11) * 19, i < partida.vendidas)
+            cx_, cy_ = x0 + 18 + (i % 11) * 19, y0 + 40 + (i // 11) * 19
+            if not self.modelo_icono("amuleto", cx_, cy_, 22, apagado=i >= partida.vendidas, giro=False):
+                self._icono_amuleto(cx_, cy_, i < partida.vendidas)
         y = y0 + 34 + 19 * filas
         if listos:
             self._icono_aldeano(x0 + 22, y + 12, "compra")
