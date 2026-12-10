@@ -794,9 +794,18 @@ class Partida:
                 entradas.remove((ex, ez))
                 n = math.hypot(ex, ez) or 1.0
                 adentro = (ex - ex / n * 9.0, ez - ez / n * 9.0)
-                vallas = [(t["x"], t["z"]) for t in self.tramos if t["junto"] and (t["x"] - ex) ** 2 + (t["z"] - ez) ** 2 < 20 ** 2]
-                puntos = [(ex, ez), adentro] + ([self.rng.choice(vallas)] if vallas else [])
+                puntos = [(ex, ez), adentro]
             puntos = [(x + self.rng.uniform(-1.2, 1.2), z + self.rng.uniform(-1.2, 1.2)) for x, z in puntos]
+            if k != n_ronda - 1:                     # y una valla rompible: a 1,6 m de ella, del lado de la plaza
+                vallas = [t for t in self.tramos if t["junto"] and (t["x"] - ex) ** 2 + (t["z"] - ez) ** 2 < 20 ** 2]
+                if vallas:
+                    t = self.rng.choice(vallas)
+                    nx, nz = -t["uz"], t["ux"]
+                    if nx * t["x"] + nz * t["z"] > 0:
+                        nx, nz = -nx, -nz
+                    puntos.append((t["x"] + nx * 1.6, t["z"] + nz * 1.6))
+            # ningún punto dentro de una valla, una casa o un árbol: si no, se queda empujando hasta rendirse
+            puntos = [self.mundo.resolver(x, z, 0.7) for x, z in puntos]
             # la primera noche salen más tarde: antes hay que aprender a caminar
             ronda.salir(a, puntos, (6.0 if self.ronda == 1 else 1.5) + 2.0 * k + self.rng.uniform(0.0, 1.0))
 
