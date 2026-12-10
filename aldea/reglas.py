@@ -450,7 +450,7 @@ class Partida:
         """Aldeanos a los que todavía sirve contarles el chisme (no creen y no saben de alguna pista)."""
         vivas = self.activas()
         return [a for a in self.visibles() if a.personalidad != "bromista" and not a.convencido
-                and any(q.id not in a.vistas_ids for q in vivas)]
+                and any(q.id not in a.vistas_ids for q in vivas) and self.reloj - self.chismes.get(id(a), -99.0) >= 10.0]
 
     def clientes_listos(self):
         return [a for a in self.visibles() if a.convencido and a.compras < 3 and a.enfriamiento <= 0 and a.compra_ronda != self.ronda
@@ -1219,11 +1219,16 @@ class Partida:
                 return ("Sigue hablando con los aldeanos: el rumor se contagia entre ellos", (a.x, a.z))
             return ("Espera a que se haga de noche para dejar más pistas", None)
         # detective
-        reveladas = [q for q in self.activas() if q.revelada]
+        reveladas = [q for q in self.activas() if q.revelada and self.reloj >= q.bloqueada]
         if reveladas:
             q = min(reveladas, key=dist)
             return (f"Ve a la pista de {q.tipo} y pulsa E para analizarla (responde bien para desmentirla)", (q.x, q.z))
+        bloqueadas = [q for q in self.activas() if q.revelada and self.reloj < q.bloqueada]
         if fase in ("noche", "manana"):
+            if bloqueadas:
+                q = min(bloqueadas, key=lambda q: q.bloqueada)
+                return (f"Fallaste con la {q.tipo}: podrás reintentarla en {int(q.bloqueada - self.reloj) + 1} s. "
+                        "Mientras, busca otras pistas en los caminos", self.entrada_cercana())
             return ("El comerciante deja pistas de noche. Recorre los caminos de entrada y búscalas", self.entrada_cercana())
         sin = [a for a in ald if not a.interrogado]
         if sin:

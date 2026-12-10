@@ -213,7 +213,7 @@ class Juego:
 
     def _capturar_raton(self):
         capturar = self.estado == 'jugando' and not self.pausa and self.camaras.necesita_raton_capturado() \
-            and self.partida and self.partida.fase == 'jugando' and not self.partida.intro and not self.captura
+            and self.partida and self.partida.fase == 'jugando' and not self.partida.intro and not self.captura and not self.partida.quiz
         pygame.event.set_grab(bool(capturar))
         pygame.mouse.set_visible(not capturar)
         if capturar:
@@ -302,13 +302,22 @@ class Juego:
                         A.guardar()
                     else:
                         self._tecla(s[1])
+            elif self.estado == 'jugando' and e.type == pygame.MOUSEBUTTONDOWN and e.button == 1 and p and p.quiz:
+                q = p.quiz
+                if q['resultado'] is None:
+                    i = self.ui.opcion_bajo(self._raton_logico())
+                    if i is not None:
+                        audio.efecto('clic')
+                        p.responder(i)
+                else:
+                    q['espera'] = 0.0
             elif self.estado == 'jugando' and e.type == pygame.MOUSEBUTTONDOWN and e.button == 3:
                 self.arrastrando = True
             elif e.type == pygame.MOUSEBUTTONUP and e.button == 3:
                 self.arrastrando = False
             elif e.type == pygame.MOUSEMOTION:
                 if self.estado == 'jugando' and not self.pausa and self.camaras.necesita_raton_capturado() and p.fase == 'jugando' \
-                        and not p.intro:
+                        and not p.intro and not p.quiz:
                     self.camaras.mirar(*e.rel)
                 elif self.arrastrando:
                     self.camaras.orbital.girar(-e.rel[0] * 0.35, e.rel[1] * 0.25)
@@ -491,6 +500,9 @@ class Juego:
                 self.camaras.yaw = self.camaras.yaw % 360
         elif not p.sueno and not p.venta:
             j.mover(0, 0, dt, self.mundo)
+        if bool(p.quiz) != getattr(self, '_quiz_prev', False):      # el quiz suelta el ratón para poder hacer clic
+            self._quiz_prev = bool(p.quiz)
+            self._capturar_raton()
         manteniendo = bool(teclas[pygame.K_e])
         p.actualizar(dt, manteniendo)
         if p.fase != 'jugando' and self.final is None:
@@ -921,9 +933,10 @@ class Juego:
                 else:
                     ui.hud(p, self.camaras, self.fps)
                     ui.transicion(p)
-                ui.subtitulos(p)
+                if not p.quiz:
+                    ui.subtitulos(p)
                 if p.quiz:
-                    ui.quiz(p.quiz)
+                    ui.quiz(p.quiz, self._raton_logico())
                 if self.pausa:
                     ui.pausa(self.tiempo)
             else:
