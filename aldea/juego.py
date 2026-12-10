@@ -187,6 +187,7 @@ class Juego:
         self.camaras.pitch = 0.0
         self.camaras.modo = TERCERA
         self._con_mascara, self._modo_sin_mascara = False, TERCERA
+        self.remate = None              # el momento antes del final (ver _rematar)
         self.camaras.orbital.objetivo[:] = [jugador.x, jugador.y + 1.2, jugador.z]
         self.estado = 'jugando'
         self.final = None
@@ -442,6 +443,10 @@ class Juego:
             if k in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_e):
                 self._terminar_intro(saltada=True)
         elif p.fase != 'jugando':
+            if self.final is None and self.remate is not None:          # el remate se puede adelantar
+                if k in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_e):
+                    self.remate['t'] = max(self.remate['t'], self.REMATE - 0.35)
+                return
             listo = self.final.terminada() if self.final else p.tiempo_final > 6
             if self.final and not listo:
                 if k in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_e):     # saltar al título del final
@@ -528,7 +533,7 @@ class Juego:
         self._mascara(p)
         self._momentos(p, dt)
         if p.fase != 'jugando' and self.final is None:
-            self._iniciar_final()
+            self._rematar(p, dt)
         for v in self.vendedores:
             v.tiempo += dt
         self.camaras.actualizar(j, dt)
@@ -538,6 +543,8 @@ class Juego:
         elif self.final:
             self.final.actualizar(dt)
             self.ambiente.hora = self.final.hora()
+        elif self.remate is not None:
+            pass                                # durante el remate la escena se queda como estaba
         else:
             self.ambiente.hora = 1.0 if (p.fase == 'gano') == (p.rol == 'comerciante') and not \
                 (p.rol == 'comerciante' and p.fase == 'perdio') else 0.5
@@ -558,6 +565,27 @@ class Juego:
             o.dist += (44 - o.dist) * min(1, dt)
             o.pitch += (24 - o.pitch) * min(1, dt)
             o.yaw += ((0 if o.yaw < 180 else 360) - o.yaw) * min(1, dt)
+
+    REMATE = 2.6        # segundos del momento antes del final
+
+    def _rematar(self, p, dt):
+        """Antes del final, un momento que se note: si el comerciante pagó la deuda, su barra de dinero viaja al
+        centro y salta en monedas; si alguien se quedó sin credibilidad, su vela viaja al centro y se apaga.
+        Después empieza el final (que abre desde negro). Enter, espacio o E lo adelantan."""
+        if self.remate is None:
+            tipo = ('deuda' if p.rol == 'comerciante' and p.razon_clave == 'deuda_pagada' else
+                    'credibilidad' if p.razon_clave in ('credibilidad', 'credibilidad_comerciante') else None)
+            if tipo is None or 'final' in self.args:
+                self._iniciar_final()
+                return
+            self.remate = dict(tipo=tipo, t=0.0, sono=False)
+        r = self.remate
+        r['t'] += dt
+        if not r['sono'] and r['t'] >= (0.45 if r['tipo'] == 'deuda' else 0.9):
+            r['sono'] = True
+            audio.efecto('venta' if r['tipo'] == 'deuda' else 'pista_perdida')
+        if r['t'] >= self.REMATE:
+            self._iniciar_final()
 
     def _mascara(self, p):
         """Con la máscara se ve en primera persona (y por sus agujeros); al quitársela vuelve la cámara de antes."""
@@ -761,7 +789,7 @@ class Juego:
             self._marcadores(p)
             self._dibujar_polvo()
         self._llamas(foco)
-        if self.estado == 'jugando' and p.fase != 'jugando' and not intro:
+        if self.estado == 'jugando' and p.fase != 'jugando' and not intro and self.remate is None:
             self._escena_final(p)
         if fp and p.fase == 'jugando':
             glClear(GL_DEPTH_BUFFER_BIT)
@@ -1008,6 +1036,9 @@ class Juego:
                     ui.destello(self.destello[0], 1 - (self.tiempo - self.destello[1]) / 0.35)
                 if self.como:
                     ui.como_jugar(p.rol, self.tiempo)
+            elif self.remate is not None:
+                ui.hud(p, self.camaras, self.fps)
+                ui.remate(p, self.remate, self.REMATE)
             else:
                 ui.final(p)
         if self.creditos:

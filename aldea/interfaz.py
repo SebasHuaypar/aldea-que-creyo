@@ -6,7 +6,8 @@ from OpenGL.GL import (
     glVertex2f, glTexCoord2f, glOrtho, glPushMatrix, glPopMatrix, glMatrixMode, glLoadIdentity,
     glEnable, glDisable, glBlendFunc, glGetDoublev, glGetIntegerv,
     GL_TEXTURE_2D, GL_PROJECTION, GL_MODELVIEW, GL_DEPTH_TEST, GL_LIGHTING, GL_FOG, GL_BLEND,
-    GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_QUADS, GL_TRIANGLE_FAN, GL_QUAD_STRIP, GL_LINE_LOOP, GL_LINES,
+    GL_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_QUADS, GL_TRIANGLES, GL_TRIANGLE_FAN, GL_QUAD_STRIP,
+    GL_LINE_LOOP, GL_LINES,
     GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER, GL_LINEAR, GL_RGBA, GL_UNSIGNED_BYTE,
     GL_MODELVIEW_MATRIX, GL_PROJECTION_MATRIX, GL_VIEWPORT,
 )
@@ -125,6 +126,23 @@ def arco(cx, cy, r, grosor, frac, color, n=40):
     glEnd()
 
 
+def _suave01(u):
+    u = max(0.0, min(1.0, u))
+    return u * u * (3 - 2 * u)
+
+
+def _rebote(u):
+    """De 0 a 1, pasándose un poco al final y volviendo: algo que llega con impulso."""
+    u = max(0.0, min(1.0, u)) - 1.0
+    return 1.0 + 2.70158 * u ** 3 + 1.70158 * u ** 2
+
+
+def _azar(i, k=0):
+    """Un número fijo entre 0 y 1 para la partícula i (las monedas del remate se calculan sin guardar estado)."""
+    v = math.sin(i * 12.9898 + k * 78.233) * 43758.5453
+    return v - math.floor(v)
+
+
 def circulo(cx, cy, r, color, n=18):
     glDisable(GL_TEXTURE_2D)
     glColor4f(*(color if len(color) == 4 else (*color, 1)))
@@ -178,7 +196,8 @@ class Interfaz:
         self.tick = 0.0
         self.flotantes = []          # textos que suben desde un punto del mundo: [texto, x, y, z, nacido, color]
         self._tex_mascara = None     # lo que se ve desde dentro de la máscara (se crea la primera vez)
-        self._cred, self._cred_golpe = None, -9.0     # para que la barra de credibilidad parpadee al bajar
+        self._cred, self._cred_golpe = None, -9.0     # para que la vela de la credibilidad reaccione al bajar
+        self._velas_out = {}         # detective: cuándo se apagó cada una de sus tres velas (para el humo)
         self._inv = None             # inventario del cuadro anterior (para el +1 al recoger)
         self._destello = {}          # insumo -> cuándo subió (la fila del panel brilla)
 
@@ -619,13 +638,12 @@ class Interfaz:
         tarjeta(16, 12, 290, 96 if mer else 90)
         self.mini.dibujar("COMERCIANTE" if mer else "DETECTIVE", 32, 21, (*acento, 1))
         if mer:
-            falta = f"FALTA ${max(0, reglas.DEUDA - partida.dinero)}"
-            self.mini.dibujar(falta, 290 - self.mini.ancho(falta), 21, (1, 1, 1, 0.4))
+            self.mini.dibujar(f"FALTA ${max(0, reglas.DEUDA - partida.dinero)}", 32, 84, (1, 1, 1, 0.4))
             self.cifra.dibujar(f"${partida.dinero}", 32, 36, (1, 1, 1, 1))
             self.chico.dibujar(f"de ${reglas.DEUDA} de deuda", 40 + self.cifra.ancho(f"${partida.dinero}"), 47, (1, 1, 1, 0.5))
-            rrect(32, 70, 258, 6, 3, (1, 1, 1, 0.1))
-            rrect(32, 70, max(6.0, 258 * min(1.0, partida.dinero / reglas.DEUDA)), 6, 3, (*acento, 1))
-            self._credibilidad(partida, 32, 84)
+            rrect(32, 70, 214, 6, 3, (1, 1, 1, 0.1))
+            rrect(32, 70, max(6.0, 214 * min(1.0, partida.dinero / reglas.DEUDA)), 6, 3, (*acento, 1))
+            self._credibilidad(partida)
         else:
             self.cifra.dibujar(f"{partida.desmentidas}/3", 32, 36, (1, 1, 1, 1))
             self.chico.dibujar("pistas desmentidas", 40 + self.cifra.ancho(f"{partida.desmentidas}/3"), 47, (1, 1, 1, 0.5))
@@ -633,9 +651,7 @@ class Interfaz:
                 rrect(32 + i * 88, 78, 82, 6, 3, (*acento, 1) if i < partida.desmentidas else (1, 1, 1, 0.1))
             # credibilidad: tres marcas que se apagan al fallar
             self.mini.dibujar("CREDIBILIDAD", 196, 21, (1, 1, 1, 0.45))
-            for i in range(3):
-                ok = i < partida.credibilidad
-                circulo(278 - i * 16, 54, 6, (1, 0.8, 0.45, 1) if ok else (1, 1, 1, 0.12), 14)
+            self._velas_detective(partida)
         # tarjeta derecha: cuánto se ha extendido el rumor
         x0, w = ANCHO - 306, 290
         colectiva = partida.colectiva()
@@ -813,21 +829,190 @@ class Interfaz:
         return True
 
     # ------------------------------------------------------------------ la ronda de noche y la máscara
-    def _credibilidad(self, partida, x, y):
-        """Comerciante: barra de credibilidad. Baja si un chismoso te reconoce de noche o si te desmienten una
-        pista; parpadea en rojo cuando baja."""
+    VELA = (279, 97, 50)            # comerciante: su vela en la tarjeta (x, base, alto de la cera entera)
+    VELAS_DETECTIVE = (242, 72, 20, 0.8)     # detective: tres velas (x de la primera, base, alto, tamaño)
+
+    def _credibilidad(self, partida):
+        """Comerciante: su credibilidad es una vela que se consume. Baja si un chismoso lo reconoce de noche o si
+        el detective le desmiente una pista; con cada golpe la llama se aviva roja y la cera chorrea."""
         c = partida.credibilidad
         if self._cred is not None and c < self._cred:
             self._cred_golpe = self.tick
         self._cred = c
-        golpe = max(0.0, 1.0 - (self.tick - self._cred_golpe) / 1.2)
-        col = (0.45, 1.0, 0.55) if c > 60 else ((1.0, 0.8, 0.3) if c > 30 else (1.0, 0.38, 0.32))
-        self.mini.dibujar("CREDIBILIDAD", x, y, (1, 1, 1, 0.45 + 0.55 * golpe))
-        bx, bw = x + 98, 160
-        if golpe > 0:
-            rrect(bx - 3, y + 1, bw + 6, 12, 6, (1, 0.3, 0.25, 0.5 * golpe))
-        rrect(bx, y + 4, bw, 6, 3, (1, 1, 1, 0.1))
-        rrect(bx, y + 4, max(6.0, bw * c / 100), 6, 3, (*col, 1))
+        golpe = max(0.0, 1.0 - (self.tick - self._cred_golpe) / 0.9)
+        cx, base, alto = self.VELA
+        etq = "CREDIBILIDAD"
+        self.mini.dibujar(etq, cx - 20 - self.mini.ancho(etq), 84, (1, 1 - 0.55 * golpe, 1 - 0.6 * golpe, 0.45 + 0.55 * golpe))
+        self._vela(cx, base, alto, c / 100.0, 1.0, (0.65 + 0.35 * c / 100.0) if c > 0 else 0.0, golpe)
+
+    def _velas_detective(self, partida):
+        """Detective: tres velas, una por cada error que puede cometer; al fallar un análisis se apaga una."""
+        c = partida.credibilidad
+        x0, base, alto, s = self.VELAS_DETECTIVE
+        for i in range(3):
+            if i < c:
+                self._velas_out.pop(i, None)
+                self._vela(x0 + i * 20, base, alto, 1.0, s, 1.0)
+            else:
+                apagada = self.tick - self._velas_out.setdefault(i, self.tick)
+                self._vela(x0 + i * 20, base, alto, 0.25, s, 0.0, apagada=apagada)
+
+    # ------------------------------------------------------------------ la vela (credibilidad)
+    def _gota_llama(self, fx, fy, r, alto, sway, color):
+        """Llama en forma de gota: redonda abajo y en punta arriba (la punta se ladea con `sway`)."""
+        circulo(fx, fy - r, r, color, 14)
+        glColor4f(*color)
+        glBegin(GL_TRIANGLES)
+        glVertex2f(fx - r, fy - r)
+        glVertex2f(fx + r, fy - r)
+        glVertex2f(fx + sway, fy - alto)
+        glEnd()
+
+    def _humo(self, cx, cy, s, edad, n=4):
+        """Humo que sube de una mecha recién apagada (edad: segundos desde que se apagó; dura 3 s)."""
+        if edad is None or edad > 3.0:
+            return
+        vida = 1.0 - edad / 3.0
+        for k in range(n):
+            u = (edad * 0.9 + k / n) % 1.0
+            x = cx + math.sin(u * 5.0 + k * 1.7) * 3.0 * s
+            circulo(x, cy - u * 28.0 * s, (1.5 + u * 4.5) * s, (0.75, 0.75, 0.78, 0.35 * (1 - u) * vida), 12)
+
+    def _vela(self, cx, base, alto, frac, s=1.0, llama=1.0, golpe=0.0, apagada=None):
+        """Una vela: la cera mide frac·alto (siempre queda un cabo), la llama (0 a 1) tiembla y se aviva roja con
+        un golpe; apagada = segundos desde que se apagó (suelta humo un rato)."""
+        t = self.tick
+        w = 9.0 * s
+        h = max(2.5 * s, alto * frac)
+        top = base - h
+        glDisable(GL_TEXTURE_2D)
+        self._elipse(cx, base + 1.6 * s, 13.0 * s, 3.6 * s, (0.3, 0.2, 0.1, 1))           # platito
+        self._elipse(cx, base, 12.0 * s, 3.0 * s, (0.66, 0.5, 0.26, 1))
+        rect(cx - w / 2, top, w, h, (0.95, 0.9, 0.78, 1))                                 # cera
+        rect(cx + w / 2 - 2.6 * s, top, 2.6 * s, h, (0.8, 0.72, 0.58, 1))
+        rect(cx - w / 2 + 1.3 * s, top + 1.5 * s, 1.4 * s, max(0.0, h - 3.0 * s), (1, 1, 1, 0.35))
+        gota = min(h - 1.0 * s, (3.0 + 7.0 * golpe) * s)                                  # chorrea con cada golpe
+        if gota > 0:
+            rect(cx - w / 2 - 0.3 * s, top + 0.8 * s, 1.9 * s, gota, (0.97, 0.93, 0.82, 1))
+        self._elipse(cx, top, w / 2, 1.7 * s, (1.0, 0.97, 0.88, 1))                      # borde derretido
+        rect(cx - 0.6 * s, top - 3.4 * s, 1.2 * s, 3.6 * s, (0.15, 0.1, 0.06, 1))         # mecha
+        fx, fy = cx, top - 2.8 * s
+        if llama > 0.01:
+            k = llama * (1.0 + 0.12 * math.sin(t * 13.0) + 0.06 * math.sin(t * 23.0)) * (1.0 + 0.5 * golpe)
+            sway = s * math.sin(t * 7.0)
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE)
+            for r in (12.0, 9.0, 6.5, 4.5):                                       # resplandor suave
+                circulo(fx, fy - 5.0 * s * k, r * s * k, (1.0, 0.5 - 0.2 * golpe, 0.15, 0.055), 18)
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+            self._gota_llama(fx, fy, 3.4 * s * k, 13.0 * s * k, sway, (1.0, 0.58 - 0.3 * golpe, 0.16, 1))
+            self._gota_llama(fx, fy - 0.5 * s, 1.9 * s * k, 7.5 * s * k, sway * 0.6, (1.0, 0.93, 0.62, 1))
+        else:
+            self._humo(fx, fy, s, apagada)
+
+    # ------------------------------------------------------------------ el remate, antes del final
+    def remate(self, partida, r, dur):
+        """Antes del final, lo que decidió la partida viaja de su tarjeta al centro. Deuda pagada: la barra de
+        dinero llega, se llena y salta en monedas. Sin credibilidad: llega la vela y se le apaga la última llama.
+        Termina en negro (el final abre desde negro)."""
+        t = r["t"]
+        rect(0, 0, ANCHO, ALTO, (0.02, 0.02, 0.04, 0.62 * _suave01(t / 0.35)))
+        if r["tipo"] == "deuda":
+            self._remate_deuda(partida, t)
+        else:
+            self._remate_vela(partida, t)
+        negro = (t - (dur - 0.55)) / 0.55
+        if negro > 0:
+            rect(0, 0, ANCHO, ALTO, (0, 0, 0, _suave01(negro)))
+
+    def _remate_deuda(self, partida, t):
+        k = _rebote(t / 0.45)                         # de la tarjeta de arriba a la izquierda al centro
+        de, a = (16.0, 12.0, 290.0, 96.0), (ANCHO / 2 - 300.0, ALTO / 2 - 40.0, 600.0, 128.0)
+        x, y, w, h = (u + (v - u) * k for u, v in zip(de, a))
+        llego = t >= 0.45
+        brillo = max(0.0, 1.0 - (t - 0.45) / 0.6) if llego else 0.0
+        oro = (1.0, 0.82, 0.4)
+        tarjeta(x, y, w, h, 18, borde=(*oro, 0.35 + 0.6 * brillo))
+        bx, by, bw, bh = x + 0.05 * w, y + 0.66 * h, 0.9 * w, max(6.0, 0.1 * h)
+        rrect(bx, by, bw, bh, bh / 2, (*oro, 1))
+        if llego and t < 0.95:                       # un brillo recorre la barra llena
+            u = (t - 0.45) / 0.5
+            sx = bx + bw * u
+            rect(max(bx, sx - 50), by, min(50.0, sx - bx), bh, (1, 1, 1, 0.6 * (1 - u)))
+        visible = _suave01((t - 0.3) / 0.25)
+        if visible > 0:
+            monto = f"${partida.dinero}"
+            self.mini.dibujar("DEUDA", x + 0.05 * w, y + 16, (*oro, visible))
+            self.cifra.dibujar(monto, x + 0.05 * w, y + 34, (1, 1, 1, visible))
+            self.medio.dibujar(f"/ ${reglas.DEUDA}", x + 0.05 * w + self.cifra.ancho(monto) + 12, y + 39,
+                               (1, 1, 1, 0.6 * visible))
+        if llego:
+            u = t - 0.45
+            if u < 0.35:
+                rect(0, 0, ANCHO, ALTO, (1.0, 0.88, 0.55, 0.4 * (1 - u / 0.35)))     # destello
+            self._monedas(bx + bw, by + bh / 2, u)
+            s = 1.0 + 0.5 * max(0.0, 1 - u / 0.22)
+            self._texto_escalado(self.grande, "¡DEUDA PAGADA!", ANCHO / 2, y - 46, s, (*oro, min(1.0, u / 0.15)))
+
+    def _monedas(self, sx, sy, u):
+        """Monedas que saltan desde la punta de la barra y caen girando."""
+        if u > 1.7:
+            return
+        alfa = max(0.0, 1.0 - max(0.0, u - 1.0) / 0.7)
+        for i in range(34):
+            ang = -math.pi / 2 + (_azar(i) - 0.5) * 2.6
+            v = 280.0 + 380.0 * _azar(i, 1)
+            x = sx + math.cos(ang) * v * u
+            y = sy + math.sin(ang) * v * u + 490.0 * u * u
+            r = 6.0 + 3.0 * _azar(i, 3)
+            ancho = max(1.2, r * abs(math.cos(u * 9.0 + i)))
+            self._elipse(x, y, ancho, r, (0.72, 0.52, 0.12, alfa))
+            self._elipse(x, y, ancho * 0.7, r * 0.7, (1.0, 0.86, 0.36, alfa))
+
+    def _remate_vela(self, partida, t):
+        k = _suave01(t / 0.45)                       # la vela (o las tres del detective) viaja al centro y crece
+        if partida.rol == "comerciante":
+            cx0, base0, alto0 = self.VELA
+            velas, s0 = [(cx0, base0)], 1.0
+        else:
+            x0, base0, alto0, s0 = self.VELAS_DETECTIVE
+            velas = [(x0 + i * 20, base0) for i in range(3)]
+        s1, n = 4.4, len(velas)
+        s = s0 + (s1 - s0) * k
+        for i, (cx0, b0) in enumerate(velas):
+            cx = cx0 + (ANCHO / 2 + (i - (n - 1) / 2) * 110.0 - cx0) * k
+            base = b0 + (ALTO / 2 + 70.0 - b0) * k
+            alto = alto0 * s / s0
+            if i < n - 1:                            # las que ya se habían apagado
+                self._vela(cx, base, alto, 0.25, s, 0.0)
+                continue
+            muere = _suave01((t - 0.45) / 0.45)      # la última llama tiembla y se apaga
+            llama = 0.0 if t >= 0.9 else (1.0 - muere) * (0.7 + 0.3 * math.sin(t * 41.0))
+            self._vela(cx, base, alto, 0.16 * (1 - muere) + 0.06, s, llama, apagada=(t - 0.9) if t >= 0.9 else None)
+        if t >= 0.9:
+            u = t - 0.9
+            if u < 0.4:
+                rect(0, 0, ANCHO, ALTO, (0.6, 0.05, 0.03, 0.35 * (1 - u / 0.4)))
+            s = 1.0 + 0.45 * max(0.0, 1 - u / 0.22)
+            self._texto_escalado(self.grande, "SIN CREDIBILIDAD", ANCHO / 2, ALTO / 2 - 170, s,
+                                 (1.0, 0.4, 0.33, min(1.0, u / 0.15)))
+            self.chico.centrado(partida.razon, ANCHO / 2, ALTO / 2 - 126, (1, 0.85, 0.8, 0.85 * min(1.0, u / 0.3)))
+
+    @staticmethod
+    def _texto_escalado(fuente, texto, cx, cy, s, color):
+        """Texto centrado en (cx, cy), agrandado s veces (para que aparezca de golpe y se asiente)."""
+        tex, w, h = fuente._textura(texto)
+        w, h = w * s, h * s
+        glEnable(GL_TEXTURE_2D)
+        glBindTexture(GL_TEXTURE_2D, tex)
+        for d, col in ((3, (0, 0, 0, 0.7 * color[3])), (0, color)):
+            glColor4f(*col)
+            glBegin(GL_QUADS)
+            for (u, v), (px, py) in (((0, 1), (-w / 2, -h / 2)), ((1, 1), (w / 2, -h / 2)), ((1, 0), (w / 2, h / 2)),
+                                     ((0, 0), (-w / 2, h / 2))):
+                glTexCoord2f(u, v)
+                glVertex2f(cx + px + d, cy + py + d)
+            glEnd()
+        glDisable(GL_TEXTURE_2D)
 
     def _indicador_mascara(self, partida, x, y):
         """Tecla F y cómo está la máscara: puesta (con lo que le queda), recargándose o lista."""
