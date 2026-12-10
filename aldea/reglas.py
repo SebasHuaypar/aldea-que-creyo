@@ -42,11 +42,11 @@ DEUDA = 280
 # Dificultad (F4 en el menú). La deuda no cambia: la dice el narrador. Cambian los insumos, el precio de los amuletos,
 # lo rápido que actúa la IA rival y lo paciente que hay que ser al analizar una pista.
 DIFICULTADES = {
-    "facil":   dict(nombre="Fácil",   troncos=9, barro=5, huesos=5, precio=1.25, ia_analisis=9.0, ia_espera=1.35,
+    "facil":   dict(nombre="Fácil",   troncos=9, barro=5, huesos=5, precio=1.2, ia_analisis=9.0, ia_espera=1.35,
                     ia_pistas=(7.0, 12.0), analisis=6.0, quiz_t=22.0),
     "normal":  dict(nombre="Normal",  troncos=7, barro=4, huesos=4, precio=1.0, ia_analisis=7.0, ia_espera=1.0,
                     ia_pistas=(5.0, 9.0), analisis=8.0, quiz_t=16.0),
-    "dificil": dict(nombre="Difícil", troncos=5, barro=3, huesos=3, precio=0.85, ia_analisis=5.5, ia_espera=0.75,
+    "dificil": dict(nombre="Difícil", troncos=5, barro=3, huesos=3, precio=0.75, ia_analisis=5.5, ia_espera=0.75,
                     ia_pistas=(3.5, 6.0), analisis=10.0, quiz_t=11.0),
 }
 
@@ -459,7 +459,7 @@ class Partida:
 
     def precio_estimado(self):
         """Lo que se cobra hoy por un amuleto a quien vio dos pistas (para calcular cuántos faltan)."""
-        return round((18 + 8 * 2 + (15 if self.colectiva() else 0)) * dif()["precio"])
+        return round((12 + 6 * 2 + (10 if self.colectiva() else 0)) * dif()["precio"])
 
     def activas(self):
         return [p for p in self.pistas if not p.falsa]
@@ -527,7 +527,7 @@ class Partida:
         return self.cercano(self.activas(), self.jugador.x, self.jugador.z, ALCANCE)
 
     def precio(self, a):
-        return round((18 + 8 * len(self.vistas_de(a)) + (15 if self.colectiva() else 0)) * dif()["precio"])
+        return round((12 + 6 * len(self.vistas_de(a)) + (10 if self.colectiva() else 0)) * dif()["precio"])
 
     def interactuar(self):
         """Tecla E. Comerciante: recoger, reforzar pista o vender. Detective: interrogar."""

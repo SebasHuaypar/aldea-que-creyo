@@ -620,11 +620,13 @@ class Interfaz:
         txt = "¡la aldea entera cree!" if colectiva else f"{nc} de {total} creen"
         self.mini.dibujar(txt.upper(), x0 + w - 16 - self.mini.ancho(txt.upper()), 21,
                           (1, 0.5, 0.4, 0.6 + 0.4 * math.sin(self.tick * 4)) if colectiva else (1, 1, 1, 0.5))
-        for i in range(total):                       # una figurita por aldeano
-            cx = x0 + 24 + i * ((w - 48) / max(1, total - 1))
-            c = (1, 0.42, 0.32, 1) if i < nc else (1, 1, 1, 0.16)
-            circulo(cx, 44, 4, c, 12)
-            rrect(cx - 5, 50, 10, 9, 4, c)
+        gente = sorted(partida.aldeanos, key=lambda q: not q.convencido)   # primero los que creen
+        for i, q in enumerate(gente):                 # cada aldeano en miniatura: a color si cree, apagado si no
+            cx = x0 + 22 + i * ((w - 44) / max(1, total - 1))
+            if q.convencido:
+                circulo(cx, 52, 12, (1, 0.35, 0.28, 0.35), 16)
+            if not self.modelo_icono(None, cx, 50, 30, apagado=not q.convencido, giro=False, persona=q):
+                circulo(cx, 50, 5, (1, 0.42, 0.32, 1) if q.convencido else (1, 1, 1, 0.16), 12)
         vistos = partida.tipos_vistos()
         for i, t in enumerate(reglas.TIPOS):
             px = x0 + 16 + i * 89
@@ -717,7 +719,7 @@ class Interfaz:
             glVertex2f(cx + rx * math.cos(a), cy + ry * math.sin(a))
         glEnd()
 
-    def modelo_icono(self, nombre, cx, cy, tam, apagado=False, giro=True):
+    def modelo_icono(self, nombre, cx, cy, tam, apagado=False, giro=True, persona=None):
         """Dibuja un modelo 3D del juego en miniatura dentro de la interfaz (un icono vivo que gira despacio)."""
         if not getattr(self, "real", None) or not getattr(self, "tex", None):
             return False
@@ -727,8 +729,12 @@ class Interfaz:
                                GL_LIGHT5, GL_LIGHT6, GL_LIGHT7)
         from OpenGL.GLU import gluPerspective
         from . import modelo
-        m = modelo.cargar(nombre, self.tex)
-        (x0, y0, z0), (x1, y1, z1) = m.caja
+        if persona is not None:
+            m = None
+            (x0, y0, z0), (x1, y1, z1) = (-0.45, 0.0, -0.3), (0.45, 2.0, 0.3)
+        else:
+            m = modelo.cargar(nombre, self.tex)
+            (x0, y0, z0), (x1, y1, z1) = m.caja
         rw, rh = self.real
         sx, sy = rw / ANCHO, rh / ALTO
         px, py, ps = int((cx - tam / 2) * sx), int(rh - (cy + tam / 2) * sy), max(1, int(tam * sy))
@@ -753,14 +759,21 @@ class Interfaz:
         glEnable(GL_LIGHTING)
         for l in (GL_LIGHT1, GL_LIGHT2, GL_LIGHT3, GL_LIGHT4, GL_LIGHT5, GL_LIGHT6, GL_LIGHT7):
             glDisable(l)
-        k = 0.35 if apagado else 1.0
+        k = 0.22 if apagado else 1.0
         glEnable(GL_LIGHT0)
         glLightModelfv(GL_LIGHT_MODEL_AMBIENT, (0.45 * k, 0.45 * k, 0.5 * k, 1.0))
         glLightfv(GL_LIGHT0, GL_POSITION, (0.4, 0.8, 0.6, 0.0))
         glLightfv(GL_LIGHT0, GL_DIFFUSE, (0.9 * k, 0.88 * k, 0.8 * k, 1.0))
         glLightfv(GL_LIGHT0, GL_AMBIENT, (0, 0, 0, 1))
         glEnable(GL_TEXTURE_2D)
-        m.dibujar()
+        if persona is not None:          # un aldeano en miniatura, de frente
+            g = (persona.x, persona.y, persona.z, persona.yaw, persona.hs, persona.anim)
+            persona.x = persona.y = persona.z = persona.hs = persona.anim = 0.0
+            persona.yaw = 0.0
+            persona.dibujar()
+            persona.x, persona.y, persona.z, persona.yaw, persona.hs, persona.anim = g
+        else:
+            m.dibujar()
         glDisable(GL_TEXTURE_2D)
         glDisable(GL_LIGHTING)
         glDisable(GL_DEPTH_TEST)
