@@ -61,15 +61,27 @@ def afuera(a):
     return a.ronda is not None and not a.dormido
 
 
-def volver(a, mundo):
-    """Amanece (o se acabó la partida): deja la ronda. Si ya estaba afuera se va a trabajar desde donde está, sin
-    aparecer de golpe en su casa."""
-    dentro = a.dormido
+def volver(a, mundo, caminando=True):
+    """Amanece: deja la ronda, camina a su casa (rodeando lo que haya) y desde la puerta sale a trabajar como los
+    demás. Si ni llegó a salir, o si se acabó la partida (caminando=False), aparece en su puerta."""
+    afuera_ = not a.dormido
     a.ronda, a.brazos, a.sospecha, a.calma = None, None, 0.0, 0.0
-    if dentro:
-        a.despertar(mundo)
+    if afuera_ and caminando:
+        a.modo, a.destino = "a_casa", None
+        a.regreso = dict(t=0.0, paso=None, paso_t=0.0)
     else:
-        a.modo, a.destino, a.ruta_i, a.atasco, a.espera = "ida", None, 0, 0.0, 0.0
+        a.regreso = None
+        a.despertar(mundo)
+
+
+def a_casa(a, dt, mundo):
+    """Un paso hacia la puerta de su casa. True cuando llegó (o si tarda demasiado: entonces aparece ahí)."""
+    r = a.regreso
+    r["t"] += dt
+    if math.hypot(a.casa[0] - a.x, a.casa[1] - a.z) < 1.5 or r["t"] > 15.0:
+        return True
+    _andar(a, r, a.casa, dt, mundo, LLEGAR)
+    return False
 
 
 # ---------------------------------------------------------------------- caminar y mirar
@@ -91,20 +103,89 @@ def caminar(a, dt, mundo):
         return
     px, pz = r["puntos"][r["i"]]
     r["en_punto"] += dt
-    if math.hypot(px - a.x, pz - a.z) < 1.4 or r["en_punto"] > 30.0:       # llegó (o no hay forma): mira y sigue
+    if math.hypot(px - a.x, pz - a.z) < 1.4 or r["en_punto"] > 20.0:       # llegó (o no hay forma): mira y sigue
         r["i"] = (r["i"] + 1) % len(r["puntos"])
         r["llegando"] = False
         r["espera"], r["mira"], r["base"], r["paso"], r["en_punto"] = a.rng.uniform(1.6, 3.0), 0.0, a.yaw, None, 0.0
+        r["av"] = None
         a.mover(0, 0, dt, mundo)
         return
-    r["paso_t"] -= dt
-    if r["paso_t"] <= 0:                    # el rodeo (muralla, vallas, casas) se vuelve a pedir cada medio segundo
-        g = mundo.guia.paso((a.x, a.z), (px, pz))
-        r["paso"], r["paso_t"] = (g[:2] if g else None), 0.5
-    tx, tz = r["paso"] or (px, pz)
+    _andar(a, r, (px, pz), dt, mundo, LLEGAR if r["llegando"] else PASO)
+
+
+# ---------------------------------------------------------------------- caminar sin atascarse
+RADIO_PASO = 0.5        # el radio de un personaje (0,45) y un poco de margen
+GIROS = (0, 25, -25, 50, -50, 75, -75, 100, -100, 130, -130)
+_obst_de = {}
+
+
+def _obstaculos(mundo):
+    """Los obstáculos del mundo en arreglos: círculos (x, z, r) —árboles, arbustos, barriles— y rectángulos
+    (x0, z0, x1, z1) —casas y puestos—, para quedarse rápido con los que están cerca."""
+    if id(mundo) not in _obst_de:
+        circ = np.array([o[1:4] for o in mundo.colisiones if o[0] == "c"], dtype=float).reshape(-1, 3)
+        rect = np.array([o[1:5] for o in mundo.colisiones if o[0] != "c"], dtype=float).reshape(-1, 4)
+        _obst_de[id(mundo)] = (circ, rect)
+    return _obst_de[id(mundo)]
+
+
+def _libre(x, z, circ, rect):
+    """¿Cabe un personaje en (x, z) sin tocar ninguno de esos obstáculos?"""
+    for cx, cz, cr in circ:
+        if (x - cx) ** 2 + (z - cz) ** 2 < (RADIO_PASO + cr) ** 2:
+            return False
+    for x0, z0, x1, z1 in rect:
+        dx, dz = max(x0 - x, 0.0, x - x1), max(z0 - z, 0.0, z - z1)
+        if dx * dx + dz * dz < RADIO_PASO * RADIO_PASO:
+            return False
+    return True
+
+
+def _rumbo(a, tx, tz, mundo, r):
+    """Hacia dónde dar los próximos pasos para ir a (tx, tz): derecho si está libre; si no, la dirección libre más
+    parecida, girando primero hacia el lado de la última vez (así rodea un arbusto sin ir y venir)."""
     dx, dz = tx - a.x, tz - a.z
     d = math.hypot(dx, dz) or 1.0
-    a.mover(dx / d, dz / d, dt, mundo, factor=LLEGAR if r["llegando"] else PASO)
+    dx, dz = dx / d, dz / d
+    circ, rect = _obstaculos(mundo)
+    circ = circ[(np.abs(circ[:, 0] - a.x) < 4.0) & (np.abs(circ[:, 1] - a.z) < 4.0)]
+    rect = rect[(rect[:, 0] - 4.0 < a.x) & (a.x < rect[:, 2] + 4.0) & (rect[:, 1] - 4.0 < a.z) & (a.z < rect[:, 3] + 4.0)]
+    lado = r.get("lado", 1)
+    largo = max(0.6, min(1.6, d))
+    for g in GIROS:
+        ang = math.radians(g * lado)
+        ex, ez = dx * math.cos(ang) - dz * math.sin(ang), dx * math.sin(ang) + dz * math.cos(ang)
+        if all(_libre(a.x + ex * s, a.z + ez * s, circ, rect) for s in (0.45, 0.9, largo)):
+            if g:
+                r["lado"] = 1 if g * lado > 0 else -1
+            return ex, ez
+    return dx, dz                               # nada libre: insiste (si no avanza, se prueba por el otro lado)
+
+
+def _andar(a, r, destino, dt, mundo, factor):
+    """Caminar hacia destino. El rodeo grande lo da la guía (muralla, vallas, casas); el chico, _rumbo (arbustos,
+    árboles, esquinas). Si aun así lleva un segundo sin avanzar, da unos pasos de costado por el otro lado."""
+    r["paso_t"] = r.get("paso_t", 0.0) - dt
+    if r["paso_t"] <= 0:                    # el rodeo grande se vuelve a pedir cada medio segundo
+        g = mundo.guia.paso((a.x, a.z), destino)
+        r["paso"], r["paso_t"] = (g[:2] if g else None), 0.5
+    tx, tz = r.get("paso") or destino
+    av = r.get("av")
+    if av is None:
+        r["av"] = [a.x, a.z, 0.0]
+    else:
+        av[2] += dt
+        if av[2] >= 1.0:
+            if math.hypot(a.x - av[0], a.z - av[1]) < 0.25:          # no avanza: de costado, por el otro lado
+                r["lado"] = -r.get("lado", 1)
+                dx, dz = tx - a.x, tz - a.z
+                n = math.hypot(dx, dz) or 1.0
+                r["rumbo"], r["rumbo_t"] = (-dz / n * r["lado"], dx / n * r["lado"]), 0.6
+            av[:] = [a.x, a.z, 0.0]
+    r["rumbo_t"] = r.get("rumbo_t", 0.0) - dt
+    if r["rumbo_t"] <= 0 or r.get("rumbo") is None:
+        r["rumbo"], r["rumbo_t"] = _rumbo(a, tx, tz, mundo, r), 0.25
+    a.mover(*r["rumbo"], dt, mundo, factor=factor)
 
 
 # ---------------------------------------------------------------------- qué ve

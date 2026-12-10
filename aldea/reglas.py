@@ -129,6 +129,7 @@ class Aldeano(Personaje):
         self.atasco = 0.0
         self.duda_t = 0.0           # mientras dura, no se deja convencer (suceso de la duda)
         self.ronda = None           # de noche, si le toca hacer la ronda con antorcha (ver ronda.py)
+        self.regreso = None         # al amanecer, el que hizo la ronda vuelve caminando a su casa
         self.sospecha = 0.0         # ronda: cuánto le falta para reconocer al comerciante (0 a 1)
         self.calma = 0.0
 
@@ -145,6 +146,11 @@ class Aldeano(Personaje):
         self.duda_t = max(0.0, self.duda_t - dt)
         if self.ronda is not None:
             ronda.caminar(self, dt, mundo)
+            return
+        if self.modo == "a_casa":
+            if ronda.a_casa(self, dt, mundo):
+                self.regreso = None
+                self.despertar(mundo)
             return
         if self.modo == "dormir":
             self.mover(0, 0, dt, mundo)
@@ -733,7 +739,7 @@ class Partida:
             self.mascara = 0.0
             for a in self.aldeanos:
                 if ronda.en_ronda(a):
-                    ronda.volver(a, self.mundo)
+                    ronda.volver(a, self.mundo, caminando=False)
 
     def perder_credibilidad(self, n):
         """Comerciante: un chismoso lo reconoció de noche o el detective le desmintió una pista. A 0, pierde."""
