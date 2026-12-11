@@ -32,6 +32,11 @@ T(s, 'La Aldea Que Creyó', { x: 0.95, y: 1.8, w: 5, h: 0.8, fontSize: 40, bold:
 T(s, 'El precio de una mentira', { x: 0.95, y: 2.6, w: 5, h: 0.4, fontSize: 20, italic: true });
 T(s, 'Sebastián Enrique Huaypar Acurio\nDarcy Ortega Sullcaccori', { x: 0.95, y: 3.35, w: 5, h: 0.6, fontSize: 14, color: 'C9CCD6' });
 T(s, 'COMPUTACIÓN GRÁFICA · PC5', { x: 0.95, y: 4.1, w: 5, h: 0.3, fontSize: 11, bold: true, color: 'C9CCD6', charSpacing: 2 });
+card(s, 6.95, 1.35, 2.45, 2.95, { fill: { color: '0E1016', transparency: 12 } });
+s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 7.25, y: 1.6, w: 1.85, h: 1.85, rectRadius: 0.1, fill: { color: 'FFFFFF' }, line: { type: 'none' } });
+s.addImage({ path: IMG('qr.png'), x: 7.32, y: 1.67, w: 1.71, h: 1.71, altText: 'Código QR a la página del juego' });
+T(s, 'Pruébalo ahora', { x: 6.95, y: 3.6, w: 2.45, h: 0.3, fontSize: 14, bold: true, color: 'F2C14E', align: 'center' });
+T(s, 'sebashuaypar.github.io/aldea-que-creyo', { x: 6.95, y: 3.9, w: 2.45, h: 0.25, fontSize: 9, color: 'C9CCD6', align: 'center' });
 s.addNotes('Buenas tardes. Somos Sebastián Huaypar y Darcy Ortega, y les presentamos La Aldea Que Creyó: un videojuego en 3D hecho con PyGame y PyOpenGL.');
 
 // 2 Tigre

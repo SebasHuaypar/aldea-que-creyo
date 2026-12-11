@@ -78,6 +78,13 @@
   .onda { position:absolute; border-radius:50%; background:rgba(255,255,255,.6); transform:scale(0); animation:onda .6s ease-out forwards; pointer-events:none; }
   @keyframes onda { to { transform:scale(4); opacity:0; } }
 
+  .descargar.mac { background:linear-gradient(180deg, #2a2f3c, #1d212b); color:#fff;
+                   box-shadow:0 1px 0 rgba(255,255,255,.12) inset, 0 -3px 0 rgba(0,0,0,.3) inset, 0 12px 30px rgba(0,0,0,.35); }
+  .descargar.mac:hover { box-shadow:0 1px 0 rgba(255,255,255,.12) inset, 0 -3px 0 rgba(0,0,0,.3) inset, 0 18px 40px rgba(0,0,0,.5); }
+  .descargar.mac .icono { background:rgba(255,255,255,.1); color:#fff; }
+  .descargar.mac::before { background:linear-gradient(100deg, transparent 30%, rgba(255,255,255,.15) 50%, transparent 70%); }
+  .mac-nota { font-size:13px; color:var(--gris); margin-top:14px; opacity:.8; }
+  .mac-nota code { background:rgba(255,255,255,.08); padding:2px 6px; border-radius:6px; }
   .secundario { display:inline-flex; align-items:center; gap:10px; padding:18px 24px; border-radius:18px; color:#fff; text-decoration:none;
                 font-weight:700; background:rgba(255,255,255,.07); border:1px solid var(--borde); backdrop-filter:blur(8px); transition:background .2s, transform .18s; }
   .secundario:hover { background:rgba(255,255,255,.13); transform:translateY(-2px); }
@@ -156,6 +163,19 @@
   .visor.abierto { opacity:1; pointer-events:auto; cursor:zoom-out; }
   .visor img { max-width:min(1280px, 100%); max-height:85vh; border-radius:16px; box-shadow:0 30px 80px rgba(0,0,0,.6); transform:scale(.94); transition:transform .35s cubic-bezier(.2,.8,.3,1.2); }
   .visor.abierto img { transform:none; }
+
+  /* video */
+  .pantalla { max-width:960px; margin:0 auto; aspect-ratio:16/9; border-radius:var(--radio); overflow:hidden; position:relative;
+              border:1px solid var(--borde); box-shadow:0 30px 80px rgba(0,0,0,.55); background:#000; }
+  .pantalla iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  .portada-video { all:unset; position:absolute; inset:0; cursor:pointer; display:grid; place-items:center; }
+  .portada-video img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:brightness(.55); transition:transform .6s cubic-bezier(.2,.8,.3,1), filter .4s; }
+  .portada-video:hover img { transform:scale(1.04); filter:brightness(.7); }
+  .play { position:relative; width:88px; height:88px; border-radius:50%; display:grid; place-items:center; background:var(--oro);
+          box-shadow:0 0 0 0 rgba(242,193,78,.6); animation:latido 2.2s infinite; transition:transform .25s cubic-bezier(.2,.8,.3,1.4); }
+  .portada-video:hover .play, .portada-video:focus-visible .play { transform:scale(1.12); }
+  .play svg { width:36px; height:36px; fill:#1a1205; margin-left:5px; }
+  @keyframes latido { 70% { box-shadow:0 0 0 22px rgba(242,193,78,0); } 100% { box-shadow:0 0 0 0 rgba(242,193,78,0); } }
 
   /* técnica */
   .cifras { display:grid; grid-template-columns:repeat(4, 1fr); gap:18px; margin-bottom:34px; }
@@ -249,6 +269,8 @@
   <symbol id="i-sonido" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
   <symbol id="i-mascara" viewBox="0 0 24 24"><path d="M3 7c3-1 6-1 9 1 3-2 6-2 9-1 0 6-3 10-6 10-1.5 0-2-2-3-2s-1.5 2-3 2c-3 0-6-4-6-10z"/><path d="M7.5 11h2m5 0h2"/></symbol>
   <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4m0 3v.01"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5.5 3.5-5.5 3.5z"/></symbol>
+  <symbol id="i-apple" viewBox="0 0 24 24"><path d="M16 3c-1 .1-2.2.7-2.9 1.5-.6.7-1.1 1.8-1 2.8 1.1.1 2.2-.6 2.9-1.4.6-.8 1.1-1.8 1-2.9z"/><path d="M19.5 16.5c-.5 1.2-.8 1.7-1.5 2.8-1 1.4-2.3 3.2-4 3.2-1.5 0-1.9-1-3.9-1s-2.5 1-4 1c-1.7 0-2.9-1.6-3.9-3.1C-.4 15.6 1 9.5 5.2 9.3c1.6 0 2.6 1 3.9 1 1.3 0 2.1-1 4-1 1.4 0 2.9.8 3.9 2.1-3.4 1.9-2.9 6.7.5 7.1z"/></symbol>
   <symbol id="i-capas" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></symbol>
 </svg>
 
@@ -259,7 +281,7 @@
   <div class="contenedor">
     <a class="marca" href="#inicio"><span class="logo"><svg class="i"><use href="#i-casa"/></svg></span><span>La Aldea Que Creyó</span></a>
     <div class="enlaces">
-      <a href="#historia">Historia</a><a href="#ronda">Cómo se juega</a><a href="#capturas">Capturas</a><a href="#controles">Controles</a>
+      <a href="#video">Tráiler</a><a href="#historia">Historia</a><a href="#ronda">Cómo se juega</a><a href="#capturas">Capturas</a><a href="#controles">Controles</a>
       <a class="mini" href="#descargar"><svg class="i"><use href="#i-bajar"/></svg>Descargar</a>
     </div>
   </div>
@@ -274,17 +296,38 @@
     <div class="botones aparece" data-d="3">
       <a class="descargar" href="https://github.com/SebasHuaypar/aldea-que-creyo/releases/latest/download/LaAldeaQueCreyo-Windows.zip">
         <span class="icono"><svg class="i"><use href="#i-bajar"/></svg></span>
-        <span class="t"><small>Gratis · Windows 10/11</small><span>Descargar el juego</span></span>
+        <span class="t"><small>Gratis · Windows 10/11</small><span>Descargar para Windows</span></span>
       </a>
-      <a class="secundario" href="https://github.com/SebasHuaypar/aldea-que-creyo"><svg class="i"><use href="#i-github"/></svg>Ver el código<svg class="i flecha"><use href="#i-flecha"/></svg></a>
+      <a class="descargar mac" href="https://github.com/SebasHuaypar/aldea-que-creyo/releases/latest/download/LaAldeaQueCreyo-Mac.zip">
+        <span class="icono"><svg class="i"><use href="#i-apple"/></svg></span>
+        <span class="t"><small>Gratis · macOS</small><span>Descargar para Mac</span></span>
+      </a>
+
     </div>
     <div class="datos aparece" data-d="3">
       <span class="dato"><svg class="i"><use href="#i-caja"/></svg>ZIP de 65 MB</span>
       <span class="dato"><svg class="i"><use href="#i-reloj"/></svg>Partidas de 5 min</span>
       <span class="dato"><svg class="i"><use href="#i-rayo"/></svg>Sin instalar Python</span>
+      <a class="dato" style="text-decoration:none" href="https://github.com/SebasHuaypar/aldea-que-creyo"><svg class="i"><use href="#i-github"/></svg>Código en GitHub</a>
     </div>
     <a class="bajar" href="#historia" aria-label="Bajar"><span class="raton"></span>DESLIZA</a>
   </header>
+
+  <section class="bloque alt" id="video">
+    <div class="contenedor">
+      <div class="cabeza aparece">
+        <span class="etiqueta"><svg class="i"><use href="#i-play"/></svg>TRÁILER</span>
+        <h2>Míralo en acción</h2>
+        <p>Una partida de principio a fin, con los dos roles.</p>
+      </div>
+      <div class="pantalla aparece" data-d="1">
+        <button class="portada-video" id="verVideo" aria-label="Reproducir el video">
+          <img src="sitio/fondo.jpg" alt="" loading="lazy">
+          <span class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+        </button>
+      </div>
+    </div>
+  </section>
 
   <section class="bloque" id="historia">
     <div class="contenedor">
@@ -421,12 +464,17 @@
       <div class="botones aparece">
         <a class="descargar" href="https://github.com/SebasHuaypar/aldea-que-creyo/releases/latest/download/LaAldeaQueCreyo-Windows.zip">
           <span class="icono"><svg class="i"><use href="#i-bajar"/></svg></span>
-          <span class="t"><small>Gratis · 65 MB</small><span>Descargar para Windows</span></span>
+          <span class="t"><small>Gratis · Windows</small><span>Descargar para Windows</span></span>
+        </a>
+        <a class="descargar mac" href="https://github.com/SebasHuaypar/aldea-que-creyo/releases/latest/download/LaAldeaQueCreyo-Mac.zip">
+          <span class="icono"><svg class="i"><use href="#i-apple"/></svg></span>
+          <span class="t"><small>Gratis · macOS</small><span>Descargar para Mac</span></span>
         </a>
       </div>
       <div class="pasos-inst aparece">
-        <span><b>1</b>Descarga el ZIP</span><span><b>2</b>Descomprímelo</span><span><b>3</b>Abre LaAldeaQueCreyo.exe</span>
+        <span><b>1</b>Descarga el ZIP</span><span><b>2</b>Descomprímelo</span><span><b>3</b>Abre el juego</span>
       </div>
+      <p class="mac-nota aparece">En Mac, la primera vez: clic derecho sobre la app → <b>Abrir</b> (no está firmada por Apple).</p>
     </div>
   </section>
 </main>
@@ -478,6 +526,14 @@ document.querySelectorAll('.descargar').forEach(b => b.addEventListener('pointer
   o.className = 'onda'; o.style.cssText = `width:${s}px;height:${s}px;left:${e.clientX - r.left - s / 2}px;top:${e.clientY - r.top - s / 2}px`;
   b.appendChild(o); setTimeout(() => o.remove(), 650);
 }));
+
+// el video de Drive se carga solo al pulsar play (no pesa al abrir la página)
+document.getElementById('verVideo').addEventListener('click', e => {
+  const f = document.createElement('iframe');
+  f.src = 'https://drive.google.com/file/d/1dQYktxp43Dm8DZU4C0gprOGX-iw6pX43/preview';
+  f.allow = 'autoplay; fullscreen'; f.allowFullscreen = true; f.title = 'Video demo de La Aldea Que Creyó';
+  e.currentTarget.replaceWith(f);
+});
 
 // visor de capturas
 const visor = document.getElementById('visor'), grande = visor.querySelector('img');

@@ -1,0 +1,38 @@
+# Arma la versión para Mac (no se puede compilar desde Windows) y la sube a la Release indicada.
+name: Version para Mac
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Release donde subir el ZIP
+        default: v1.0
+permissions:
+  contents: write
+jobs:
+  mac:
+    strategy:
+      matrix:
+        include:
+          - runner: macos-14          # Apple Silicon (M1, M2, M3...)
+            zip: LaAldeaQueCreyo-Mac.zip
+          - runner: macos-13          # Mac con Intel
+            zip: LaAldeaQueCreyo-Mac-Intel.zip
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pyinstaller
+      - name: Empaquetar la app
+        run: |
+          python -m PyInstaller --noconfirm --windowed --name "La Aldea Que Creyo" \
+            --osx-bundle-identifier pe.compgrafica.aldea \
+            --add-data "assets:assets" --collect-submodules OpenGL main.py
+          python -c "import aldea, pygame, OpenGL.GL; print('imports ok')"
+      - name: Comprimir
+        run: cd dist && ditto -c -k --sequesterRsrc --keepParent "La Aldea Que Creyo.app" "../${{ matrix.zip }}"
+      - name: Subir a la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.release }}" "${{ matrix.zip }}" --clobber
