@@ -164,18 +164,41 @@
   .visor img { max-width:min(1280px, 100%); max-height:85vh; border-radius:16px; box-shadow:0 30px 80px rgba(0,0,0,.6); transform:scale(.94); transition:transform .35s cubic-bezier(.2,.8,.3,1.2); }
   .visor.abierto img { transform:none; }
 
-  /* video */
-  .pantalla { max-width:960px; margin:0 auto; aspect-ratio:16/9; border-radius:var(--radio); overflow:hidden; position:relative;
-              border:1px solid var(--borde); box-shadow:0 30px 80px rgba(0,0,0,.55); background:#000; }
-  .pantalla iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
-  .portada-video { all:unset; position:absolute; inset:0; cursor:pointer; display:grid; place-items:center; }
-  .portada-video img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:brightness(.55); transition:transform .6s cubic-bezier(.2,.8,.3,1), filter .4s; }
-  .portada-video:hover img { transform:scale(1.04); filter:brightness(.7); }
-  .play { position:relative; width:88px; height:88px; border-radius:50%; display:grid; place-items:center; background:var(--oro);
-          box-shadow:0 0 0 0 rgba(242,193,78,.6); animation:latido 2.2s infinite; transition:transform .25s cubic-bezier(.2,.8,.3,1.4); }
-  .portada-video:hover .play, .portada-video:focus-visible .play { transform:scale(1.12); }
-  .play svg { width:36px; height:36px; fill:#1a1205; margin-left:5px; }
-  @keyframes latido { 70% { box-shadow:0 0 0 22px rgba(242,193,78,0); } 100% { box-shadow:0 0 0 0 rgba(242,193,78,0); } }
+  /* video: reproductor propio */
+  .pantalla { max-width:1000px; margin:0 auto; aspect-ratio:16/9; border-radius:var(--radio); overflow:hidden; position:relative;
+              border:1px solid rgba(255,255,255,.1); background:#000; box-shadow:0 40px 100px rgba(0,0,0,.6), 0 0 0 1px rgba(242,193,78,.08); }
+  .pantalla video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; cursor:pointer; }
+  .pantalla::after { content:""; position:absolute; inset:0; pointer-events:none; transition:opacity .4s;
+                     background:linear-gradient(transparent 55%, rgba(0,0,0,.7)); }
+  .pantalla.reproduciendo::after { opacity:0; }
+  .pantalla.reproduciendo.activa::after { opacity:1; }
+  .gran-play { all:unset; position:absolute; left:50%; top:50%; translate:-50% -50%; z-index:2; cursor:pointer; width:92px; height:92px; border-radius:50%;
+               display:grid; place-items:center; background:rgba(242,193,78,.95); box-shadow:0 0 0 0 rgba(242,193,78,.6), 0 14px 40px rgba(0,0,0,.5);
+               animation:pulso 2.2s infinite; transition:transform .25s cubic-bezier(.2,.8,.3,1.4), opacity .3s; }
+  .gran-play:hover, .gran-play:focus-visible { transform:scale(1.1); }
+  .gran-play svg { width:38px; height:38px; fill:#1a1205; margin-left:6px; }
+  @keyframes pulso { 70% { box-shadow:0 0 0 24px rgba(242,193,78,0), 0 14px 40px rgba(0,0,0,.5); } 100% { box-shadow:0 0 0 0 rgba(242,193,78,0), 0 14px 40px rgba(0,0,0,.5); } }
+  .pantalla.reproduciendo .gran-play { opacity:0; pointer-events:none; transform:scale(.8); }
+  .barra-video { position:absolute; left:14px; right:14px; bottom:14px; z-index:3; display:flex; align-items:center; gap:12px; padding:8px 12px;
+                 border-radius:14px; background:rgba(14,16,22,.72); backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,.08);
+                 transition:opacity .35s, transform .35s; }
+  .pantalla:not(.empezado) .barra-video { opacity:0; transform:translateY(10px); pointer-events:none; }
+  .pantalla.reproduciendo:not(.activa) .barra-video { opacity:0; transform:translateY(10px); }
+  .bv { all:unset; cursor:pointer; width:34px; height:34px; border-radius:9px; display:grid; place-items:center; color:#fff; transition:background .2s, color .2s; }
+  .bv:hover, .bv:focus-visible { background:rgba(255,255,255,.1); color:var(--oro); }
+  .bv svg { width:20px; height:20px; fill:currentColor; }
+  .ico-pausa, .ico-mudo { display:none; }
+  .pantalla.reproduciendo .ico-play { display:none; } .pantalla.reproduciendo .ico-pausa { display:block; }
+  .pantalla.mudo .ico-son { display:none; } .pantalla.mudo .ico-mudo { display:block; }
+  .tiempo { font-size:13px; font-variant-numeric:tabular-nums; color:#dfe2ea; white-space:nowrap; }
+  .progreso { flex:1; height:6px; border-radius:6px; background:rgba(255,255,255,.15); position:relative; cursor:pointer; transition:height .15s; }
+  .progreso:hover { height:8px; }
+  .progreso .cargado { position:absolute; inset:0 auto 0 0; border-radius:inherit; background:rgba(255,255,255,.18); width:0; }
+  .progreso .lleno { position:absolute; inset:0 auto 0 0; border-radius:inherit; background:linear-gradient(90deg, #e0a52a, var(--oro2)); width:0; }
+  .progreso .lleno i { position:absolute; right:-7px; top:50%; width:14px; height:14px; margin-top:-7px; border-radius:50%; background:#fff;
+                       box-shadow:0 2px 8px rgba(0,0,0,.4); transform:scale(0); transition:transform .15s; }
+  .progreso:hover .lleno i { transform:scale(1); }
+  @media (max-width:520px) { .tiempo { display:none; } .gran-play { width:70px; height:70px; } .barra-video { left:8px; right:8px; bottom:8px; } }
 
   /* técnica */
   .cifras { display:grid; grid-template-columns:repeat(4, 1fr); gap:18px; margin-bottom:34px; }
@@ -270,7 +293,7 @@
   <symbol id="i-mascara" viewBox="0 0 24 24"><path d="M3 7c3-1 6-1 9 1 3-2 6-2 9-1 0 6-3 10-6 10-1.5 0-2-2-3-2s-1.5 2-3 2c-3 0-6-4-6-10z"/><path d="M7.5 11h2m5 0h2"/></symbol>
   <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4m0 3v.01"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5.5 3.5-5.5 3.5z"/></symbol>
-  <symbol id="i-apple" viewBox="0 0 24 24"><path d="M16 3c-1 .1-2.2.7-2.9 1.5-.6.7-1.1 1.8-1 2.8 1.1.1 2.2-.6 2.9-1.4.6-.8 1.1-1.8 1-2.9z"/><path d="M19.5 16.5c-.5 1.2-.8 1.7-1.5 2.8-1 1.4-2.3 3.2-4 3.2-1.5 0-1.9-1-3.9-1s-2.5 1-4 1c-1.7 0-2.9-1.6-3.9-3.1C-.4 15.6 1 9.5 5.2 9.3c1.6 0 2.6 1 3.9 1 1.3 0 2.1-1 4-1 1.4 0 2.9.8 3.9 2.1-3.4 1.9-2.9 6.7.5 7.1z"/></symbol>
+  <symbol id="i-apple" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
   <symbol id="i-capas" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></symbol>
 </svg>
 
@@ -320,11 +343,16 @@
         <h2>Míralo en acción</h2>
         <p>Una partida de principio a fin, con los dos roles.</p>
       </div>
-      <div class="pantalla aparece" data-d="1">
-        <button class="portada-video" id="verVideo" aria-label="Reproducir el video">
-          <img src="sitio/fondo.jpg" alt="" loading="lazy">
-          <span class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
-        </button>
+      <div class="pantalla aparece" data-d="1" id="pantalla">
+        <video id="vid" src="sitio/demo.mp4" poster="sitio/poster.jpg" preload="metadata" playsinline></video>
+        <button class="gran-play" id="granPlay" aria-label="Reproducir"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+        <div class="barra-video">
+          <button class="bv" id="bvPlay" aria-label="Reproducir o pausar"><svg viewBox="0 0 24 24" class="ico-play"><path d="M8 5v14l11-7z"/></svg><svg viewBox="0 0 24 24" class="ico-pausa"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+          <span class="tiempo" id="bvTiempo">0:00 / 0:00</span>
+          <div class="progreso" id="bvProg" role="slider" aria-label="Posición del video" tabindex="0"><div class="cargado" id="bvCarga"></div><div class="lleno" id="bvLleno"><i></i></div></div>
+          <button class="bv" id="bvSon" aria-label="Silenciar"><svg viewBox="0 0 24 24" class="ico-son"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><svg viewBox="0 0 24 24" class="ico-mudo"><path d="M11 5 6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+          <button class="bv" id="bvFull" aria-label="Pantalla completa"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
       </div>
     </div>
   </section>
@@ -527,13 +555,32 @@ document.querySelectorAll('.descargar').forEach(b => b.addEventListener('pointer
   b.appendChild(o); setTimeout(() => o.remove(), 650);
 }));
 
-// el video de Drive se carga solo al pulsar play (no pesa al abrir la página)
-document.getElementById('verVideo').addEventListener('click', e => {
-  const f = document.createElement('iframe');
-  f.src = 'https://drive.google.com/file/d/1dQYktxp43Dm8DZU4C0gprOGX-iw6pX43/preview';
-  f.allow = 'autoplay; fullscreen'; f.allowFullscreen = true; f.title = 'Video demo de La Aldea Que Creyó';
-  e.currentTarget.replaceWith(f);
-});
+// reproductor de video propio
+(() => {
+  const p = document.getElementById('pantalla'), v = document.getElementById('vid');
+  const $ = id => document.getElementById(id);
+  const fmt = t => isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : '0:00';
+  const alternar = () => v.paused ? v.play() : v.pause();
+  let quieto;
+  const despertar = () => { p.classList.add('activa'); clearTimeout(quieto); quieto = setTimeout(() => !v.paused && p.classList.remove('activa'), 2200); };
+  $('granPlay').onclick = () => { p.classList.add('empezado'); v.play(); };
+  v.onclick = () => { p.classList.add('empezado'); alternar(); };
+  $('bvPlay').onclick = alternar;
+  v.onplay = () => { p.classList.add('reproduciendo'); despertar(); };
+  v.onpause = () => { p.classList.remove('reproduciendo'); p.classList.add('activa'); };
+  v.ontimeupdate = () => { $('bvLleno').style.width = (v.currentTime / v.duration * 100 || 0) + '%'; $('bvTiempo').textContent = `${fmt(v.currentTime)} / ${fmt(v.duration)}`; };
+  v.onprogress = () => { if (v.buffered.length) $('bvCarga').style.width = v.buffered.end(v.buffered.length - 1) / v.duration * 100 + '%'; };
+  v.onloadedmetadata = v.ontimeupdate;
+  $('bvSon').onclick = () => { v.muted = !v.muted; p.classList.toggle('mudo', v.muted); };
+  $('bvFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : (p.requestFullscreen ? p.requestFullscreen() : v.webkitEnterFullscreen && v.webkitEnterFullscreen());
+  const prog = $('bvProg');
+  const ir = e => { const r = prog.getBoundingClientRect(); v.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * v.duration; };
+  prog.addEventListener('pointerdown', e => { prog.setPointerCapture(e.pointerId); ir(e); prog.onpointermove = ir; });
+  prog.addEventListener('pointerup', () => { prog.onpointermove = null; });
+  prog.addEventListener('keydown', e => { if (e.key === 'ArrowRight') v.currentTime += 5; if (e.key === 'ArrowLeft') v.currentTime -= 5; });
+  p.addEventListener('pointermove', despertar);
+  p.addEventListener('keydown', e => { if (e.key === ' ' && e.target === p) { e.preventDefault(); alternar(); } });
+})();
 
 // visor de capturas
 const visor = document.getElementById('visor'), grande = visor.querySelector('img');
