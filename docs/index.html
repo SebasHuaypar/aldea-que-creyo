@@ -45,10 +45,14 @@
           letter-spacing:.14em; color:var(--oro); background:rgba(242,193,78,.12); border:1px solid rgba(242,193,78,.25); }
   .chip .punto { width:7px; height:7px; border-radius:50%; background:var(--oro); box-shadow:0 0 0 0 rgba(242,193,78,.7); animation:latido 2s infinite; }
   @keyframes latido { 70% { box-shadow:0 0 0 10px rgba(242,193,78,0); } 100% { box-shadow:0 0 0 0 rgba(242,193,78,0); } }
-  h1 { font-size:clamp(46px, 9vw, 104px); line-height:.98; font-weight:900; margin:22px 0 14px; letter-spacing:-.02em;
+  h1 { text-transform:uppercase; display:flex; flex-direction:column; align-items:center; gap:.08em;
+       font-size:clamp(44px, 9.5vw, 118px); line-height:.9; font-weight:900; margin:0 0 22px; letter-spacing:.02em;
        background:linear-gradient(180deg, #ffe6a3 0%, var(--oro) 55%, #c98d1c 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
        filter:drop-shadow(0 6px 30px rgba(0,0,0,.55)); }
-  .lema { font-size:clamp(18px, 2.4vw, 24px); font-style:italic; color:#fff; opacity:.92; }
+  h1 .pre { font-size:.36em; letter-spacing:.55em; margin-right:-.55em; font-weight:700; }
+  .lema { display:flex; align-items:center; gap:16px; font-size:clamp(14px, 1.8vw, 17px); letter-spacing:.32em; text-transform:uppercase; color:var(--gris); }
+  .lema span { width:clamp(24px, 6vw, 60px); height:1px; background:linear-gradient(90deg, transparent, var(--oro)); }
+  .lema span:last-child { transform:scaleX(-1); }
   .intro { color:var(--gris); font-size:clamp(15px, 1.8vw, 18px); max-width:620px; margin:20px auto 36px; }
   .intro b { color:#fff; }
   .botones { display:flex; gap:14px; flex-wrap:wrap; justify-content:center; align-items:center; }
@@ -181,13 +185,15 @@
   .pasos-inst span { display:inline-flex; gap:8px; align-items:center; padding:8px 14px; border-radius:999px; background:rgba(255,255,255,.05); }
   .pasos-inst b { width:20px; height:20px; border-radius:50%; display:grid; place-items:center; background:var(--oro); color:#1a1205; font-size:11px; }
 
-  footer { background:#08090c; padding:40px 0; color:var(--gris); font-size:14px; }
-  footer .contenedor { display:flex; justify-content:space-between; gap:20px; flex-wrap:wrap; align-items:center; }
-  footer a { color:var(--gris); text-decoration:none; display:inline-flex; gap:8px; align-items:center; transition:color .2s; }
-  footer a:hover { color:var(--oro); }
-  .autores { display:flex; gap:10px; flex-wrap:wrap; }
-  .autor { display:inline-flex; align-items:center; gap:8px; padding:6px 12px 6px 6px; border-radius:999px; background:rgba(255,255,255,.05); }
-  .autor i { width:26px; height:26px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-weight:800; font-size:12px; color:#1a1205; }
+  footer { background:#08090c; padding:56px 0 48px; color:var(--gris); font-size:14px; border-top:1px solid var(--borde); }
+  .pie { display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center; }
+  .pie-titulo { font-size:13px; font-weight:800; letter-spacing:.3em; text-transform:uppercase; color:var(--oro); }
+  .pie-autores { display:flex; align-items:center; gap:14px; color:#fff; font-size:16px; }
+  .pie-autores i { width:4px; height:4px; border-radius:50%; background:var(--oro); }
+  .pie-curso { font-size:13px; opacity:.7; }
+  footer a { margin-top:8px; color:var(--gris); text-decoration:none; display:inline-flex; gap:8px; align-items:center; font-size:13px;
+             padding:8px 14px; border-radius:999px; border:1px solid var(--borde); transition:color .2s, border-color .2s; }
+  footer a:hover { color:var(--oro); border-color:rgba(242,193,78,.4); }
 
   /* aparecer al bajar */
   .aparece { opacity:0; transform:translateY(28px); transition:opacity .8s cubic-bezier(.2,.8,.3,1), transform .8s cubic-bezier(.2,.8,.3,1); }
@@ -261,9 +267,8 @@
 
 <main>
   <header class="hero" id="inicio">
-    <span class="chip aparece"><span class="punto"></span>VIDEOJUEGO 3D · PYGAME + PYOPENGL</span>
-    <h1 class="aparece" data-d="1">La Aldea<br>Que Creyó</h1>
-    <div class="lema aparece" data-d="1">El precio de una mentira</div>
+    <h1 class="aparece" aria-label="La Aldea Que Creyó"><span class="pre">La aldea</span>Que Creyó</h1>
+    <div class="lema aparece" data-d="1"><span></span>El precio de una mentira<span></span></div>
     <p class="intro aparece" data-d="2"><b>La Bestia no existe. Pero si tres lo dicen, todos la ven.</b> Juega como el comerciante que inventa
       el monstruo para pagar su deuda, o como el detective que debe desmentirlo antes de que toda la aldea crea.</p>
     <div class="botones aparece" data-d="3">
@@ -427,14 +432,10 @@
 </main>
 
 <footer>
-  <div class="contenedor">
-    <div>
-      <b style="color:#fff">La Aldea Que Creyó</b> · Computación Gráfica · PC5
-      <div class="autores" style="margin-top:10px">
-        <span class="autor"><i style="background:var(--oro)">SH</i>Sebastián Huaypar</span>
-        <span class="autor"><i style="background:var(--celeste)">DO</i>Darcy Ortega</span>
-      </div>
-    </div>
+  <div class="contenedor pie">
+    <div class="pie-titulo">La Aldea Que Creyó</div>
+    <div class="pie-autores">Sebastián Huaypar <i></i> Darcy Ortega</div>
+    <div class="pie-curso">Computación Gráfica · PC5 · 2026</div>
     <a href="https://github.com/SebasHuaypar/aldea-que-creyo"><svg class="i"><use href="#i-github"/></svg>Código en GitHub</a>
   </div>
 </footer>
