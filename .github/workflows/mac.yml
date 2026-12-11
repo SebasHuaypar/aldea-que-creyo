@@ -13,9 +13,9 @@ jobs:
     strategy:
       matrix:
         include:
-          - runner: macos-14          # Apple Silicon (M1, M2, M3...)
+          - runner: macos-latest         # Apple Silicon (M1, M2, M3...)
             zip: LaAldeaQueCreyo-Mac.zip
-          - runner: macos-13          # Mac con Intel
+          - runner: macos-15-intel         # Mac con Intel
             zip: LaAldeaQueCreyo-Mac-Intel.zip
     runs-on: ${{ matrix.runner }}
     steps:
