@@ -5,153 +5,489 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>La Aldea Que Creyó — El precio de una mentira</title>
 <meta name="description" content="Videojuego 3D hecho con PyGame y PyOpenGL. Un comerciante inventa una bestia; un detective la desmiente.">
+<meta name="theme-color" content="#0e1016">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><path d='M8 30 32 10l24 20v24H8z' fill='%23f2c14e'/><rect x='26' y='38' width='12' height='16' fill='%230e1016'/></svg>">
 <style>
-  :root { --fondo:#0e1016; --tarjeta:#1a1e28; --oro:#f2c14e; --rojo:#ff6b5b; --celeste:#73d9ff; --verde:#6fe39a; --gris:#c9ccd6; }
+  :root {
+    --fondo:#0e1016; --tarjeta:#171b24; --tarjeta2:#1f2430; --borde:rgba(255,255,255,.07);
+    --oro:#f2c14e; --oro2:#ffd978; --rojo:#ff6b5b; --celeste:#73d9ff; --verde:#6fe39a; --violeta:#a990ff; --gris:#b8bcc8;
+    --radio:22px; --ancho:1120px;
+  }
   * { box-sizing:border-box; margin:0; padding:0; }
   html { scroll-behavior:smooth; }
-  body { background:var(--fondo); color:#fff; font-family:"Segoe UI", system-ui, -apple-system, sans-serif; line-height:1.55; }
+  body { background:var(--fondo); color:#fff; font-family:"Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+         line-height:1.6; overflow-x:hidden; -webkit-font-smoothing:antialiased; }
+  ::selection { background:var(--oro); color:#1a1205; }
+  svg.i { width:1.15em; height:1.15em; flex:none; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+  /* escena 3D de fondo */
   #escena { position:fixed; inset:0; width:100%; height:100%; display:block; z-index:0; }
   .velo { position:fixed; inset:0; z-index:1; pointer-events:none;
-          background:linear-gradient(90deg, rgba(14,16,22,.85) 0%, rgba(14,16,22,.35) 55%, rgba(14,16,22,0) 100%); }
-  main { position:relative; z-index:2; }
-  .hero { min-height:100vh; display:flex; align-items:center; padding:0 7vw; }
-  .hero .caja { max-width:560px; }
-  .chip { display:inline-block; padding:6px 14px; border-radius:999px; font-size:12px; font-weight:700; letter-spacing:.12em;
-          color:var(--oro); background:rgba(242,193,78,.14); }
-  h1 { font-size:clamp(42px,6vw,76px); line-height:1.02; color:var(--oro); margin:18px 0 10px; font-weight:800;
-       text-shadow:0 4px 30px rgba(0,0,0,.6); }
-  .lema { font-size:22px; font-style:italic; margin-bottom:22px; }
-  .hero p.intro { color:var(--gris); font-size:17px; margin-bottom:30px; }
-  .botones { display:flex; gap:14px; flex-wrap:wrap; align-items:center; }
-  .boton { display:inline-flex; align-items:center; gap:10px; padding:16px 26px; border-radius:14px; font-weight:800;
-           font-size:17px; text-decoration:none; transition:transform .15s, box-shadow .15s; }
-  .boton.principal { background:var(--oro); color:#1a1205; box-shadow:0 10px 30px rgba(242,193,78,.35); }
-  .boton.principal:hover { transform:translateY(-2px); box-shadow:0 14px 40px rgba(242,193,78,.5); }
-  .boton.sec { background:rgba(255,255,255,.08); color:#fff; }
-  .boton.sec:hover { background:rgba(255,255,255,.14); }
-  .nota { font-size:13px; color:var(--gris); margin-top:14px; opacity:.8; }
-  .bajar { position:absolute; bottom:28px; left:50%; transform:translateX(-50%); color:var(--gris); font-size:13px;
-           letter-spacing:.2em; animation:flota 2s ease-in-out infinite; }
-  @keyframes flota { 50% { transform:translate(-50%,6px); } }
+          background:radial-gradient(ellipse at 50% 45%, rgba(14,16,22,.15) 0%, rgba(14,16,22,.7) 60%, rgba(14,16,22,.95) 100%); }
+  main, nav, footer { position:relative; z-index:2; }
+  .contenedor { width:min(var(--ancho), 100% - 40px); margin-inline:auto; }
 
-  section.bloque { background:rgba(14,16,22,.94); padding:90px 7vw; backdrop-filter:blur(6px); }
-  h2 { font-size:clamp(30px,3.6vw,44px); margin-bottom:12px; }
-  .sub { color:var(--gris); max-width:640px; margin-bottom:40px; }
-  .rejilla { display:grid; gap:24px; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); }
-  .tarjeta { background:var(--tarjeta); border-radius:20px; overflow:hidden; box-shadow:0 12px 30px rgba(0,0,0,.4); }
-  .tarjeta img { width:100%; display:block; aspect-ratio:16/9; object-fit:cover; }
-  .tarjeta .txt { padding:22px 24px 26px; }
-  .tarjeta h3 { font-size:14px; letter-spacing:.14em; margin-bottom:6px; }
+  /* barra superior */
+  nav { position:fixed; top:0; left:0; right:0; z-index:10; transition:background .3s, backdrop-filter .3s, box-shadow .3s; }
+  nav.solida { background:rgba(14,16,22,.82); backdrop-filter:blur(12px); box-shadow:0 1px 0 var(--borde); }
+  nav .contenedor { display:flex; align-items:center; justify-content:space-between; height:68px; }
+  .marca { display:flex; align-items:center; gap:10px; font-weight:800; color:#fff; text-decoration:none; letter-spacing:.02em; }
+  .marca .logo { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; background:rgba(242,193,78,.15); color:var(--oro); }
+  .enlaces { display:flex; gap:6px; align-items:center; }
+  .enlaces a { color:var(--gris); text-decoration:none; font-size:14px; font-weight:600; padding:8px 14px; border-radius:10px; transition:color .2s, background .2s; }
+  .enlaces a:hover { color:#fff; background:rgba(255,255,255,.06); }
+  .enlaces a.mini { color:#1a1205; background:var(--oro); display:flex; gap:8px; align-items:center; }
+  .enlaces a.mini:hover { background:var(--oro2); }
+
+  /* portada */
+  .hero { min-height:100svh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:110px 20px 90px; }
+  .chip { display:inline-flex; align-items:center; gap:8px; padding:7px 16px; border-radius:999px; font-size:12px; font-weight:700;
+          letter-spacing:.14em; color:var(--oro); background:rgba(242,193,78,.12); border:1px solid rgba(242,193,78,.25); }
+  .chip .punto { width:7px; height:7px; border-radius:50%; background:var(--oro); box-shadow:0 0 0 0 rgba(242,193,78,.7); animation:latido 2s infinite; }
+  @keyframes latido { 70% { box-shadow:0 0 0 10px rgba(242,193,78,0); } 100% { box-shadow:0 0 0 0 rgba(242,193,78,0); } }
+  h1 { font-size:clamp(46px, 9vw, 104px); line-height:.98; font-weight:900; margin:22px 0 14px; letter-spacing:-.02em;
+       background:linear-gradient(180deg, #ffe6a3 0%, var(--oro) 55%, #c98d1c 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
+       filter:drop-shadow(0 6px 30px rgba(0,0,0,.55)); }
+  .lema { font-size:clamp(18px, 2.4vw, 24px); font-style:italic; color:#fff; opacity:.92; }
+  .intro { color:var(--gris); font-size:clamp(15px, 1.8vw, 18px); max-width:620px; margin:20px auto 36px; }
+  .intro b { color:#fff; }
+  .botones { display:flex; gap:14px; flex-wrap:wrap; justify-content:center; align-items:center; }
+
+  /* botón de descarga: el protagonista */
+  .descargar { position:relative; display:inline-flex; align-items:center; gap:16px; padding:14px 28px 14px 16px; border-radius:18px;
+               text-decoration:none; color:#1a1205; background:linear-gradient(180deg, var(--oro2), var(--oro));
+               box-shadow:0 1px 0 rgba(255,255,255,.6) inset, 0 -3px 0 rgba(0,0,0,.18) inset, 0 12px 34px rgba(242,193,78,.32);
+               transition:transform .18s cubic-bezier(.2,.8,.3,1.4), box-shadow .2s; overflow:hidden; isolation:isolate; }
+  .descargar::before { content:""; position:absolute; inset:0; z-index:-1; transform:translateX(-120%);
+                       background:linear-gradient(100deg, transparent 30%, rgba(255,255,255,.55) 50%, transparent 70%); }
+  .descargar:hover::before { animation:brillo .9s ease; }
+  @keyframes brillo { to { transform:translateX(120%); } }
+  .descargar:hover { transform:translateY(-3px); box-shadow:0 1px 0 rgba(255,255,255,.6) inset, 0 -3px 0 rgba(0,0,0,.18) inset, 0 18px 46px rgba(242,193,78,.5); }
+  .descargar:active { transform:translateY(0) scale(.98); }
+  .descargar .icono { width:46px; height:46px; border-radius:13px; background:#1a1205; color:var(--oro); display:grid; place-items:center; }
+  .descargar .icono svg { width:22px; height:22px; transition:transform .3s; }
+  .descargar:hover .icono svg { animation:baja .8s ease infinite; }
+  @keyframes baja { 50% { transform:translateY(3px); } }
+  .descargar .t { display:flex; flex-direction:column; text-align:left; line-height:1.2; }
+  .descargar .t small { font-size:12px; font-weight:700; opacity:.7; letter-spacing:.06em; text-transform:uppercase; }
+  .descargar .t span { font-size:19px; font-weight:800; }
+  .onda { position:absolute; border-radius:50%; background:rgba(255,255,255,.6); transform:scale(0); animation:onda .6s ease-out forwards; pointer-events:none; }
+  @keyframes onda { to { transform:scale(4); opacity:0; } }
+
+  .secundario { display:inline-flex; align-items:center; gap:10px; padding:18px 24px; border-radius:18px; color:#fff; text-decoration:none;
+                font-weight:700; background:rgba(255,255,255,.07); border:1px solid var(--borde); backdrop-filter:blur(8px); transition:background .2s, transform .18s; }
+  .secundario:hover { background:rgba(255,255,255,.13); transform:translateY(-2px); }
+  .secundario svg { transition:transform .25s; }
+  .secundario:hover svg.flecha { transform:translateX(4px); }
+
+  .datos { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:22px; }
+  .dato { display:inline-flex; align-items:center; gap:7px; font-size:13px; color:var(--gris); padding:6px 12px; border-radius:999px; background:rgba(255,255,255,.05); }
+  .dato svg { color:var(--oro); }
+
+  .bajar { position:absolute; bottom:24px; left:50%; translate:-50% 0; color:var(--gris); display:flex; flex-direction:column; align-items:center; gap:6px;
+           font-size:11px; letter-spacing:.25em; text-decoration:none; opacity:.8; }
+  .raton { width:22px; height:34px; border:2px solid currentColor; border-radius:12px; position:relative; }
+  .raton::after { content:""; position:absolute; left:50%; top:6px; width:3px; height:7px; margin-left:-1.5px; border-radius:2px; background:currentColor; animation:rueda 1.6s infinite; }
+  @keyframes rueda { 0% { opacity:0; transform:translateY(-2px); } 40% { opacity:1; } 100% { opacity:0; transform:translateY(8px); } }
+
+  /* secciones */
+  section.bloque { padding:110px 0; background:rgba(14,16,22,.93); backdrop-filter:blur(6px); }
+  section.bloque.alt { background:rgba(19,22,30,.95); }
+  .cabeza { text-align:center; max-width:680px; margin:0 auto 54px; }
+  .etiqueta { display:inline-flex; align-items:center; gap:8px; font-size:12px; font-weight:800; letter-spacing:.18em; color:var(--oro); margin-bottom:14px; }
+  h2 { font-size:clamp(30px, 4.4vw, 48px); line-height:1.1; font-weight:850; letter-spacing:-.01em; }
+  .cabeza p { color:var(--gris); margin-top:14px; font-size:17px; }
+
+  .rejilla { display:grid; gap:24px; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+  .tarjeta { background:var(--tarjeta); border:1px solid var(--borde); border-radius:var(--radio); overflow:hidden; position:relative;
+             transition:transform .35s cubic-bezier(.2,.8,.3,1), box-shadow .35s, border-color .35s; transform-style:preserve-3d; will-change:transform; }
+  .tarjeta:hover { box-shadow:0 24px 60px rgba(0,0,0,.5); border-color:rgba(255,255,255,.14); }
+  .tarjeta .luz { position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .3s;
+                  background:radial-gradient(400px circle at var(--mx,50%) var(--my,50%), rgba(255,255,255,.08), transparent 45%); }
+  .tarjeta:hover .luz { opacity:1; }
+  .marco { overflow:hidden; aspect-ratio:16/9; }
+  .marco img { width:100%; height:100%; object-fit:cover; display:block; transition:transform .6s cubic-bezier(.2,.8,.3,1); }
+  .tarjeta:hover .marco img { transform:scale(1.06); }
+  .tarjeta .txt { padding:24px 26px 28px; }
+  .rol { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+  .rol .ic { width:42px; height:42px; border-radius:12px; display:grid; place-items:center; }
+  .rol h3 { font-size:20px; line-height:1.1; }
+  .rol small { display:block; font-size:12px; font-weight:700; letter-spacing:.14em; opacity:.85; }
   .tarjeta p { color:var(--gris); }
-  .regla { display:flex; gap:30px; align-items:center; flex-wrap:wrap; background:var(--tarjeta); border-radius:20px; padding:30px 34px; margin-top:28px; }
-  .regla .grande { font-size:56px; font-weight:800; color:var(--rojo); line-height:1; }
-  .pasos { counter-reset:paso; }
-  .paso .num { width:40px; height:40px; border-radius:50%; display:grid; place-items:center; font-weight:800; color:#0e1016; margin-bottom:12px; }
-  .galeria { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); }
-  .galeria img { width:100%; border-radius:16px; display:block; box-shadow:0 10px 26px rgba(0,0,0,.45); }
-  .controles { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
-  .ctl { background:var(--tarjeta); border-radius:14px; padding:14px 18px; display:flex; gap:14px; align-items:center; }
-  kbd { background:rgba(255,255,255,.1); border-radius:8px; padding:4px 10px; font-family:inherit; font-weight:700; color:#ffe1a0; white-space:nowrap; }
-  footer { background:#090a0e; padding:50px 7vw; color:var(--gris); font-size:14px; position:relative; z-index:2; }
-  footer a { color:var(--oro); }
-  .final { text-align:center; }
-  .final .botones { justify-content:center; }
+  .lista { list-style:none; margin-top:14px; display:grid; gap:8px; }
+  .lista li { display:flex; gap:10px; align-items:flex-start; color:#dfe2ea; font-size:15px; }
+  .lista li svg { margin-top:4px; }
+
+  .regla { margin:34px auto 0; max-width:820px; display:flex; gap:26px; align-items:center; text-align:left; padding:28px 32px;
+           border-radius:var(--radio); background:linear-gradient(135deg, rgba(255,107,91,.14), rgba(242,193,78,.08)); border:1px solid rgba(255,107,91,.25); }
+  .regla .tres { font-size:78px; font-weight:900; line-height:.9; color:var(--rojo); text-shadow:0 0 40px rgba(255,107,91,.5); }
+  .regla b { color:#fff; }
+  .regla p { color:var(--gris); font-size:17px; }
+
+  /* línea de la ronda */
+  .ronda { display:grid; grid-template-columns:repeat(3, 1fr); gap:24px; position:relative; }
+  .ronda::before { content:""; position:absolute; top:44px; left:16%; right:16%; height:2px;
+                   background:linear-gradient(90deg, var(--violeta), var(--oro), var(--rojo)); opacity:.45; }
+  .paso { text-align:center; padding:0 10px; }
+  .paso .circ { width:88px; height:88px; margin:0 auto 20px; border-radius:50%; display:grid; place-items:center; position:relative;
+                background:var(--tarjeta2); border:2px solid currentColor; box-shadow:0 0 0 8px var(--fondo); transition:transform .3s cubic-bezier(.2,.8,.3,1.4); }
+  .paso:hover .circ { transform:scale(1.08) rotate(-4deg); }
+  .paso .circ svg { width:34px; height:34px; }
+  .paso .n { position:absolute; top:-4px; right:-4px; width:26px; height:26px; border-radius:50%; background:currentColor; display:grid; place-items:center; }
+  .paso .n b { color:#0e1016; font-size:13px; }
+  .paso h3 { font-size:20px; margin-bottom:8px; }
+  .paso p { color:var(--gris); font-size:15px; max-width:300px; margin:0 auto; }
+
+  /* capturas */
+  .galeria { display:grid; gap:18px; grid-template-columns:repeat(6, 1fr); }
+  .galeria figure { position:relative; border-radius:18px; overflow:hidden; cursor:zoom-in; border:1px solid var(--borde); grid-column:span 2; }
+  .galeria figure:nth-child(1), .galeria figure:nth-child(2) { grid-column:span 3; }
+  .galeria img { width:100%; height:100%; aspect-ratio:16/9; object-fit:cover; display:block; transition:transform .6s cubic-bezier(.2,.8,.3,1), filter .4s; filter:saturate(.9); }
+  .galeria figure:hover img { transform:scale(1.07); filter:saturate(1.1); }
+  .galeria figcaption { position:absolute; left:0; right:0; bottom:0; padding:28px 16px 12px; font-size:14px; font-weight:600;
+                        background:linear-gradient(transparent, rgba(0,0,0,.8)); transform:translateY(100%); transition:transform .35s; }
+  .galeria figure:hover figcaption, .galeria figure:focus-visible figcaption { transform:none; }
+  .visor { position:fixed; inset:0; z-index:50; display:grid; place-items:center; padding:24px; background:rgba(5,6,9,.9); backdrop-filter:blur(8px);
+           opacity:0; pointer-events:none; transition:opacity .3s; }
+  .visor.abierto { opacity:1; pointer-events:auto; cursor:zoom-out; }
+  .visor img { max-width:min(1280px, 100%); max-height:85vh; border-radius:16px; box-shadow:0 30px 80px rgba(0,0,0,.6); transform:scale(.94); transition:transform .35s cubic-bezier(.2,.8,.3,1.2); }
+  .visor.abierto img { transform:none; }
+
+  /* técnica */
+  .cifras { display:grid; grid-template-columns:repeat(4, 1fr); gap:18px; margin-bottom:34px; }
+  .cifra { text-align:center; padding:26px 14px; border-radius:var(--radio); background:var(--tarjeta); border:1px solid var(--borde); }
+  .cifra b { display:block; font-size:clamp(34px, 5vw, 48px); font-weight:900; color:var(--oro); line-height:1; }
+  .cifra span { color:var(--gris); font-size:14px; }
+  .techs { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; }
+  .tech { display:inline-flex; align-items:center; gap:8px; padding:10px 16px; border-radius:12px; background:var(--tarjeta); border:1px solid var(--borde);
+          font-weight:600; font-size:14px; transition:transform .2s, border-color .2s; }
+  .tech:hover { transform:translateY(-2px); border-color:rgba(242,193,78,.4); }
+  .tech svg { color:var(--oro); }
+
+  /* controles */
+  .controles { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap:12px; max-width:920px; margin:0 auto; }
+  .ctl { background:var(--tarjeta); border:1px solid var(--borde); border-radius:16px; padding:14px 18px; display:flex; gap:14px; align-items:center;
+         color:#dfe2ea; font-size:15px; transition:border-color .2s, background .2s; }
+  .ctl:hover { border-color:rgba(242,193,78,.35); background:var(--tarjeta2); }
+  .teclas { display:flex; gap:4px; }
+  kbd { min-width:30px; text-align:center; background:linear-gradient(180deg, #2b3140, #222733); border:1px solid rgba(255,255,255,.1);
+        border-bottom-width:3px; border-radius:8px; padding:3px 8px; font-family:inherit; font-weight:800; font-size:13px; color:#ffe1a0; transition:transform .1s, border-bottom-width .1s; }
+  .ctl:hover kbd { transform:translateY(1px); border-bottom-width:2px; }
+
+  /* cierre */
+  .cierre { text-align:center; padding:130px 0; position:relative; overflow:hidden; }
+  .cierre::before { content:""; position:absolute; inset:auto 0 -40% 0; height:120%; background:radial-gradient(closest-side, rgba(242,193,78,.18), transparent); pointer-events:none; }
+  .pasos-inst { display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-top:28px; color:var(--gris); font-size:14px; }
+  .pasos-inst span { display:inline-flex; gap:8px; align-items:center; padding:8px 14px; border-radius:999px; background:rgba(255,255,255,.05); }
+  .pasos-inst b { width:20px; height:20px; border-radius:50%; display:grid; place-items:center; background:var(--oro); color:#1a1205; font-size:11px; }
+
+  footer { background:#08090c; padding:40px 0; color:var(--gris); font-size:14px; }
+  footer .contenedor { display:flex; justify-content:space-between; gap:20px; flex-wrap:wrap; align-items:center; }
+  footer a { color:var(--gris); text-decoration:none; display:inline-flex; gap:8px; align-items:center; transition:color .2s; }
+  footer a:hover { color:var(--oro); }
+  .autores { display:flex; gap:10px; flex-wrap:wrap; }
+  .autor { display:inline-flex; align-items:center; gap:8px; padding:6px 12px 6px 6px; border-radius:999px; background:rgba(255,255,255,.05); }
+  .autor i { width:26px; height:26px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-weight:800; font-size:12px; color:#1a1205; }
+
+  /* aparecer al bajar */
+  .aparece { opacity:0; transform:translateY(28px); transition:opacity .8s cubic-bezier(.2,.8,.3,1), transform .8s cubic-bezier(.2,.8,.3,1); }
+  .aparece.visto { opacity:1; transform:none; }
+  .aparece[data-d="1"] { transition-delay:.1s; } .aparece[data-d="2"] { transition-delay:.2s; } .aparece[data-d="3"] { transition-delay:.3s; }
+
+  /* responsive */
+  @media (max-width: 860px) {
+    .enlaces a:not(.mini) { display:none; }
+    .ronda { grid-template-columns:1fr; gap:40px; }
+    .ronda::before { top:0; bottom:0; left:50%; right:auto; width:2px; height:auto; background:linear-gradient(180deg, var(--violeta), var(--oro), var(--rojo)); opacity:.25; }
+    .paso { background:rgba(14,16,22,.9); padding:10px; }
+    .cifras { grid-template-columns:repeat(2, 1fr); }
+    .galeria { grid-template-columns:1fr 1fr; }
+    .galeria figure, .galeria figure:nth-child(1), .galeria figure:nth-child(2) { grid-column:span 1; }
+    .galeria figure:nth-child(1) { grid-column:span 2; }
+    .galeria figcaption { transform:none; }
+    section.bloque { padding:80px 0; }
+  }
+  @media (max-width: 520px) {
+    .regla { flex-direction:column; text-align:center; gap:10px; }
+    .descargar { width:100%; justify-content:center; }
+    .secundario { width:100%; justify-content:center; }
+    .marca span { display:none; }
+    .galeria { grid-template-columns:1fr; }
+    .galeria figure:nth-child(1) { grid-column:span 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation:none !important; transition:none !important; }
+    .aparece { opacity:1; transform:none; }
+  }
 </style>
 </head>
 <body>
-<canvas id="escena"></canvas>
+<!-- iconos (se reutilizan con <use>) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-casa" viewBox="0 0 24 24"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></symbol>
+  <symbol id="i-bajar" viewBox="0 0 24 24"><path d="M12 3v13"/><path d="m6 11 6 6 6-6"/><path d="M4 21h16"/></symbol>
+  <symbol id="i-github" viewBox="0 0 24 24"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3.1-.3 6.4-1.5 6.4-7A5.4 5.4 0 0 0 20 4.8 5 5 0 0 0 19.9 1S18.7.7 16 2.5a13.4 13.4 0 0 0-7 0C6.3.7 5.1 1 5.1 1A5 5 0 0 0 5 4.8a5.4 5.4 0 0 0-1.5 3.8c0 5.4 3.3 6.6 6.4 7a3.4 3.4 0 0 0-.9 2.6V22"/></symbol>
+  <symbol id="i-flecha" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+  <symbol id="i-windows" viewBox="0 0 24 24"><path d="M3 5.5 10.5 4.5v7H3z"/><path d="M12.5 4.2 21 3v8.5h-8.5z"/><path d="M3 12.5h7.5v7L3 18.5z"/><path d="M12.5 12.5H21V21l-8.5-1.2z"/></symbol>
+  <symbol id="i-caja" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></symbol>
+  <symbol id="i-reloj" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-rayo" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="i-moneda" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5"/><path d="M12 6v2m0 8v2"/></symbol>
+  <symbol id="i-lupa" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></symbol>
+  <symbol id="i-luna" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-atardecer" viewBox="0 0 24 24"><path d="M17 18a5 5 0 0 0-10 0"/><path d="M12 9V2m-7.8 8.2 1.4 1.4M2 18h2m16 0h2m-3.6-6.4 1.4-1.4M23 22H1"/><path d="m8 6 4-4 4 4"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+  <symbol id="i-cubo" viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="M12 22V12M3 7l9 5 9-5"/></symbol>
+  <symbol id="i-codigo" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></symbol>
+  <symbol id="i-sonido" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
+  <symbol id="i-mascara" viewBox="0 0 24 24"><path d="M3 7c3-1 6-1 9 1 3-2 6-2 9-1 0 6-3 10-6 10-1.5 0-2-2-3-2s-1.5 2-3 2c-3 0-6-4-6-10z"/><path d="M7.5 11h2m5 0h2"/></symbol>
+  <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4m0 3v.01"/></symbol>
+  <symbol id="i-capas" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></symbol>
+</svg>
+
+<canvas id="escena" aria-hidden="true"></canvas>
 <div class="velo"></div>
 
-<main>
-  <header class="hero">
-    <div class="caja">
-      <span class="chip">VIDEOJUEGO 3D · PYGAME + PYOPENGL</span>
-      <h1>La Aldea Que Creyó</h1>
-      <div class="lema">El precio de una mentira</div>
-      <p class="intro">La Bestia no existe. Pero si tres lo dicen, todos la ven. Juega como el comerciante que inventa el
-        monstruo para pagar su deuda, o como el detective que debe desmentirlo antes de que toda la aldea crea.</p>
-      <div class="botones">
-        <a class="boton principal" href="https://github.com/SebasHuaypar/aldea-que-creyo/releases/latest/download/LaAldeaQueCreyo-Windows.zip">
-          ⬇ Descargar para Windows</a>
-        <a class="boton sec" href="https://github.com/SebasHuaypar/aldea-que-creyo">Código en GitHub</a>
-      </div>
-      <p class="nota">ZIP de unos 65 MB · descomprime y abre <b>LaAldeaQueCreyo.exe</b>. No necesitas instalar Python.</p>
+<nav id="barra">
+  <div class="contenedor">
+    <a class="marca" href="#inicio"><span class="logo"><svg class="i"><use href="#i-casa"/></svg></span><span>La Aldea Que Creyó</span></a>
+    <div class="enlaces">
+      <a href="#historia">Historia</a><a href="#ronda">Cómo se juega</a><a href="#capturas">Capturas</a><a href="#controles">Controles</a>
+      <a class="mini" href="#descargar"><svg class="i"><use href="#i-bajar"/></svg>Descargar</a>
     </div>
-    <div class="bajar">DESLIZA ↓</div>
+  </div>
+</nav>
+
+<main>
+  <header class="hero" id="inicio">
+    <span class="chip aparece"><span class="punto"></span>VIDEOJUEGO 3D · PYGAME + PYOPENGL</span>
+    <h1 class="aparece" data-d="1">La Aldea<br>Que Creyó</h1>
+    <div class="lema aparece" data-d="1">El precio de una mentira</div>
+    <p class="intro aparece" data-d="2"><b>La Bestia no existe. Pero si tres lo dicen, todos la ven.</b> Juega como el comerciante que inventa
+      el monstruo para pagar su deuda, o como el detective que debe desmentirlo antes de que toda la aldea crea.</p>
+    <div class="botones aparece" data-d="3">
+      <a class="descargar" href="https://github.com/SebasHuaypar/aldea-que-creyo/releases/latest/download/LaAldeaQueCreyo-Windows.zip">
+        <span class="icono"><svg class="i"><use href="#i-bajar"/></svg></span>
+        <span class="t"><small>Gratis · Windows 10/11</small><span>Descargar el juego</span></span>
+      </a>
+      <a class="secundario" href="https://github.com/SebasHuaypar/aldea-que-creyo"><svg class="i"><use href="#i-github"/></svg>Ver el código<svg class="i flecha"><use href="#i-flecha"/></svg></a>
+    </div>
+    <div class="datos aparece" data-d="3">
+      <span class="dato"><svg class="i"><use href="#i-caja"/></svg>ZIP de 65 MB</span>
+      <span class="dato"><svg class="i"><use href="#i-reloj"/></svg>Partidas de 5 min</span>
+      <span class="dato"><svg class="i"><use href="#i-rayo"/></svg>Sin instalar Python</span>
+    </div>
+    <a class="bajar" href="#historia" aria-label="Bajar"><span class="raton"></span>DESLIZA</a>
   </header>
 
-  <section class="bloque">
-    <h2>Tres personas hacen un tigre</h2>
-    <p class="sub">Un comerciante endeudado inventa una criatura: deja pistas falsas por la aldea y deja que el rumor haga el resto.</p>
-    <div class="rejilla">
-      <div class="tarjeta"><img src="sitio/noche.jpg" alt="El comerciante de noche en la aldea" loading="lazy">
-        <div class="txt"><h3 style="color:var(--rojo)">COMERCIANTE · CREA LA MENTIRA</h3>
-        <p>De noche deja pistas falsas; de día cuenta el chisme y vende amuletos para pagar sus $280 de deuda.</p></div></div>
-      <div class="tarjeta"><img src="sitio/quiz.jpg" alt="El análisis de una pista del detective" loading="lazy">
-        <div class="txt"><h3 style="color:var(--celeste)">DETECTIVE · DESTAPA LA MENTIRA</h3>
-        <p>Encuentra las pistas, interroga a los aldeanos y desmiente las falsas respondiendo un análisis. Tres errores y nadie te escucha.</p></div></div>
-    </div>
-    <div class="regla">
-      <div class="grande">3</div>
-      <div><b>La regla de tres:</b> si 3 aldeanos creen, o se ven 3 tipos de pista distintos, <span style="color:var(--oro)">toda la aldea cree en la Bestia</span>.</div>
-    </div>
-  </section>
-
-  <section class="bloque">
-    <h2>Una ronda: noche, mañana y tarde</h2>
-    <p class="sub">Toda la partida dura unos 5 minutos. El otro rol lo juega la computadora.</p>
-    <div class="rejilla pasos">
-      <div class="tarjeta paso"><div class="txt"><div class="num" style="background:#8a6bff">1</div><h3 style="color:#a990ff">NOCHE</h3>
-        <p>Juntas materiales y pones trampas: huella, ofrenda de huesos, destrozo. Si un chismoso te ve, ponte la máscara.</p></div></div>
-      <div class="tarjeta paso"><div class="txt"><div class="num" style="background:var(--oro)">2</div><h3 style="color:var(--oro)">MAÑANA</h3>
-        <p>Los aldeanos salen a trabajar, encuentran las pistas y el chisme corre de boca en boca.</p></div></div>
-      <div class="tarjeta paso"><div class="txt"><div class="num" style="background:var(--rojo)">3</div><h3 style="color:var(--rojo)">TARDE</h3>
-        <p>Quien cree compra un amuleto. El detective analiza las pistas antes de que caiga la noche final.</p></div></div>
-    </div>
-  </section>
-
-  <section class="bloque">
-    <h2>Capturas</h2>
-    <p class="sub">Todo está dibujado con OpenGL clásico: luces de día y noche, antorchas, niebla y modelos low-poly hechos con scripts de Blender.</p>
-    <div class="galeria">
-      <img src="sitio/fondo.jpg" alt="Vista aérea de la aldea al atardecer" loading="lazy">
-      <img src="sitio/dia.jpg" alt="El detective duerme y piensa en su cuarto" loading="lazy">
-      <img src="sitio/bestia.jpg" alt="Uno de los finales del comerciante" loading="lazy">
-      <img src="sitio/como.jpg" alt="Tarjeta Cómo se juega" loading="lazy">
-      <img src="sitio/final3.jpg" alt="Final: caso resuelto" loading="lazy">
-    </div>
-  </section>
-
-  <section class="bloque">
-    <h2>Controles</h2>
-    <p class="sub">Al empezar, una tarjeta te explica tu rol en tres pasos.</p>
-    <div class="controles">
-      <div class="ctl"><kbd>W A S D</kbd> moverse</div>
-      <div class="ctl"><kbd>Shift</kbd> correr</div>
-      <div class="ctl"><kbd>Ratón</kbd> mirar</div>
-      <div class="ctl"><kbd>E</kbd> recoger · chisme · vender · analizar</div>
-      <div class="ctl"><kbd>Z X V</kbd> trampas (de noche)</div>
-      <div class="ctl"><kbd>1 2 3</kbd> responder el análisis</div>
-      <div class="ctl"><kbd>F1 F3</kbd> cámaras</div>
-      <div class="ctl"><kbd>Esc</kbd> pausa</div>
+  <section class="bloque" id="historia">
+    <div class="contenedor">
+      <div class="cabeza aparece">
+        <span class="etiqueta"><svg class="i"><use href="#i-mascara"/></svg>LA HISTORIA</span>
+        <h2>Tres personas hacen un tigre</h2>
+        <p>Un comerciante endeudado inventa una criatura. Deja pistas falsas por la aldea y deja que el rumor haga el resto.</p>
+      </div>
+      <div class="rejilla">
+        <article class="tarjeta aparece" data-tilt>
+          <div class="luz"></div>
+          <div class="marco"><img src="sitio/noche.jpg" alt="El comerciante de noche en la aldea" loading="lazy"></div>
+          <div class="txt">
+            <div class="rol"><span class="ic" style="background:rgba(255,107,91,.15);color:var(--rojo)"><svg class="i"><use href="#i-moneda"/></svg></span>
+              <div><small style="color:var(--rojo)">CREA LA MENTIRA</small><h3>Comerciante</h3></div></div>
+            <ul class="lista">
+              <li><svg class="i" style="color:var(--rojo)"><use href="#i-ok"/></svg>De noche deja huellas, ofrendas de huesos y destrozos</li>
+              <li><svg class="i" style="color:var(--rojo)"><use href="#i-ok"/></svg>De día cuenta el chisme a los aldeanos</li>
+              <li><svg class="i" style="color:var(--rojo)"><use href="#i-ok"/></svg>Vende amuletos y paga sus $280 de deuda</li>
+            </ul>
+          </div>
+        </article>
+        <article class="tarjeta aparece" data-d="1" data-tilt>
+          <div class="luz"></div>
+          <div class="marco"><img src="sitio/quiz.jpg" alt="El análisis de una pista del detective" loading="lazy"></div>
+          <div class="txt">
+            <div class="rol"><span class="ic" style="background:rgba(115,217,255,.15);color:var(--celeste)"><svg class="i"><use href="#i-lupa"/></svg></span>
+              <div><small style="color:var(--celeste)">DESTAPA LA MENTIRA</small><h3>Detective</h3></div></div>
+            <ul class="lista">
+              <li><svg class="i" style="color:var(--celeste)"><use href="#i-ok"/></svg>Sigue la flecha y encuentra las pistas</li>
+              <li><svg class="i" style="color:var(--celeste)"><use href="#i-ok"/></svg>Interroga a los aldeanos</li>
+              <li><svg class="i" style="color:var(--celeste)"><use href="#i-ok"/></svg>Desmiente 3 pistas respondiendo su análisis</li>
+            </ul>
+          </div>
+        </article>
+      </div>
+      <div class="regla aparece">
+        <div class="tres">3</div>
+        <p><b>La regla de tres.</b> Si 3 aldeanos creen, o se ven 3 tipos de pista distintos, <span style="color:var(--oro)">toda la aldea cree en la Bestia</span>.</p>
+      </div>
     </div>
   </section>
 
-  <section class="bloque final">
-    <h2>¿Le crees a la aldea?</h2>
-    <p class="sub" style="margin:0 auto 30px">Descarga el juego y descubre qué tan rápido se propaga una mentira.</p>
-    <div class="botones">
-      <a class="boton principal" href="https://github.com/SebasHuaypar/aldea-que-creyo/releases/latest/download/LaAldeaQueCreyo-Windows.zip">⬇ Descargar para Windows</a>
+  <section class="bloque alt" id="ronda">
+    <div class="contenedor">
+      <div class="cabeza aparece">
+        <span class="etiqueta"><svg class="i"><use href="#i-reloj"/></svg>CÓMO SE JUEGA</span>
+        <h2>Noche, mañana y tarde</h2>
+        <p>Cada ronda pasa por tres momentos. El otro rol lo juega la computadora.</p>
+      </div>
+      <div class="ronda">
+        <div class="paso aparece" style="color:var(--violeta)">
+          <div class="circ"><svg class="i"><use href="#i-luna"/></svg><span class="n"><b>1</b></span></div>
+          <h3>Noche</h3><p>Juntas materiales y pones trampas. Si un chismoso con antorcha te ve, ponte la máscara.</p>
+        </div>
+        <div class="paso aparece" data-d="1" style="color:var(--oro)">
+          <div class="circ"><svg class="i"><use href="#i-sol"/></svg><span class="n"><b>2</b></span></div>
+          <h3>Mañana</h3><p>Los aldeanos salen a trabajar, encuentran las pistas y el chisme corre de boca en boca.</p>
+        </div>
+        <div class="paso aparece" data-d="2" style="color:var(--rojo)">
+          <div class="circ"><svg class="i"><use href="#i-atardecer"/></svg><span class="n"><b>3</b></span></div>
+          <h3>Tarde</h3><p>Quien cree compra un amuleto. El detective analiza las pistas antes de la noche final.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloque" id="capturas">
+    <div class="contenedor">
+      <div class="cabeza aparece">
+        <span class="etiqueta"><svg class="i"><use href="#i-capas"/></svg>CAPTURAS</span>
+        <h2>Una aldea hecha a mano</h2>
+        <p>Toca una imagen para verla en grande.</p>
+      </div>
+      <div class="galeria">
+        <figure class="aparece" tabindex="0"><img src="sitio/fondo.jpg" alt="Vista aérea de la aldea al atardecer" loading="lazy"><figcaption>La aldea al atardecer</figcaption></figure>
+        <figure class="aparece" data-d="1" tabindex="0"><img src="sitio/dia.jpg" alt="El detective duerme y piensa en su cuarto" loading="lazy"><figcaption>De noche, el detective duerme y piensa</figcaption></figure>
+        <figure class="aparece" tabindex="0"><img src="sitio/bestia.jpg" alt="Uno de los finales del comerciante" loading="lazy"><figcaption>Un final: hasta él duda</figcaption></figure>
+        <figure class="aparece" data-d="1" tabindex="0"><img src="sitio/como.jpg" alt="Tarjeta Cómo se juega" loading="lazy"><figcaption>Tu rol en 3 pasos</figcaption></figure>
+        <figure class="aparece" data-d="2" tabindex="0"><img src="sitio/final3.jpg" alt="Final: caso resuelto" loading="lazy"><figcaption>¡Caso resuelto!</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloque alt" id="tecnica">
+    <div class="contenedor">
+      <div class="cabeza aparece">
+        <span class="etiqueta"><svg class="i"><use href="#i-codigo"/></svg>CÓMO LO HICIMOS</span>
+        <h2>OpenGL clásico, hecho desde cero</h2>
+        <p>Luces de día y de noche, antorchas, niebla y modelos low-poly generados con scripts de Blender.</p>
+      </div>
+      <div class="cifras">
+        <div class="cifra aparece"><b data-cuenta="71">0</b><span>modelos 3D</span></div>
+        <div class="cifra aparece" data-d="1"><b data-cuenta="121">0</b><span>audios y voces</span></div>
+        <div class="cifra aparece" data-d="2"><b data-cuenta="10">0</b><span>texturas pixel art</span></div>
+        <div class="cifra aparece" data-d="3"><b data-cuenta="6">0</b><span>finales distintos</span></div>
+      </div>
+      <div class="techs aparece">
+        <span class="tech"><svg class="i"><use href="#i-codigo"/></svg>Python</span>
+        <span class="tech"><svg class="i"><use href="#i-rayo"/></svg>PyGame</span>
+        <span class="tech"><svg class="i"><use href="#i-cubo"/></svg>PyOpenGL</span>
+        <span class="tech"><svg class="i"><use href="#i-capas"/></svg>NumPy</span>
+        <span class="tech"><svg class="i"><use href="#i-cubo"/></svg>Blender + Python</span>
+        <span class="tech"><svg class="i"><use href="#i-sonido"/></svg>Voces narradas</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloque" id="controles">
+    <div class="contenedor">
+      <div class="cabeza aparece">
+        <span class="etiqueta"><svg class="i"><use href="#i-alerta"/></svg>CONTROLES</span>
+        <h2>Fácil de aprender</h2>
+        <p>Al empezar, una tarjeta te explica tu rol. Siempre hay un objetivo arriba y una flecha que te guía.</p>
+      </div>
+      <div class="controles">
+        <div class="ctl aparece"><span class="teclas"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>moverse</div>
+        <div class="ctl aparece" data-d="1"><span class="teclas"><kbd>Shift</kbd></span>correr</div>
+        <div class="ctl aparece" data-d="2"><span class="teclas"><kbd>E</kbd></span>recoger, hablar, vender, analizar</div>
+        <div class="ctl aparece"><span class="teclas"><kbd>Z</kbd><kbd>X</kbd><kbd>V</kbd></span>poner trampas</div>
+        <div class="ctl aparece" data-d="1"><span class="teclas"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></span>responder el análisis</div>
+        <div class="ctl aparece" data-d="2"><span class="teclas"><kbd>Esc</kbd></span>pausa</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloque alt cierre" id="descargar">
+    <div class="contenedor">
+      <div class="cabeza aparece" style="margin-bottom:34px">
+        <span class="etiqueta"><svg class="i"><use href="#i-windows"/></svg>DESCARGA</span>
+        <h2>¿Le crees a la aldea?</h2>
+        <p>Descubre qué tan rápido se propaga una mentira.</p>
+      </div>
+      <div class="botones aparece">
+        <a class="descargar" href="https://github.com/SebasHuaypar/aldea-que-creyo/releases/latest/download/LaAldeaQueCreyo-Windows.zip">
+          <span class="icono"><svg class="i"><use href="#i-bajar"/></svg></span>
+          <span class="t"><small>Gratis · 65 MB</small><span>Descargar para Windows</span></span>
+        </a>
+      </div>
+      <div class="pasos-inst aparece">
+        <span><b>1</b>Descarga el ZIP</span><span><b>2</b>Descomprímelo</span><span><b>3</b>Abre LaAldeaQueCreyo.exe</span>
+      </div>
     </div>
   </section>
 </main>
 
 <footer>
-  <b>La Aldea Que Creyó</b> · Computación Gráfica · PC5<br>
-  Sebastián Enrique Huaypar Acurio · Darcy Ortega Sullcaccori ·
-  <a href="https://github.com/SebasHuaypar/aldea-que-creyo">GitHub</a>
+  <div class="contenedor">
+    <div>
+      <b style="color:#fff">La Aldea Que Creyó</b> · Computación Gráfica · PC5
+      <div class="autores" style="margin-top:10px">
+        <span class="autor"><i style="background:var(--oro)">SH</i>Sebastián Huaypar</span>
+        <span class="autor"><i style="background:var(--celeste)">DO</i>Darcy Ortega</span>
+      </div>
+    </div>
+    <a href="https://github.com/SebasHuaypar/aldea-que-creyo"><svg class="i"><use href="#i-github"/></svg>Código en GitHub</a>
+  </div>
 </footer>
 
+<div class="visor" id="visor" role="dialog" aria-label="Captura ampliada"><img alt=""></div>
+
+<script>
+// microinteracciones de la página (sin librerías)
+const barra = document.getElementById('barra');
+addEventListener('scroll', () => barra.classList.toggle('solida', scrollY > 40), { passive: true });
+
+// aparecer al bajar, y las cifras cuentan hacia arriba
+const vistos = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  e.target.classList.add('visto');
+  e.target.querySelectorAll('[data-cuenta]').forEach(b => {
+    const fin = +b.dataset.cuenta, t0 = performance.now();
+    const paso = t => { const u = Math.min(1, (t - t0) / 1200); b.textContent = Math.round(fin * (1 - Math.pow(1 - u, 3))); if (u < 1) requestAnimationFrame(paso); };
+    requestAnimationFrame(paso);
+  });
+  vistos.unobserve(e.target);
+}), { threshold: .15 });
+document.querySelectorAll('.aparece').forEach(el => vistos.observe(el));
+
+// tarjetas que se inclinan y una luz que sigue al ratón
+const fino = matchMedia('(pointer:fine)').matches;
+document.querySelectorAll('[data-tilt]').forEach(t => {
+  if (!fino) return;
+  t.addEventListener('pointermove', e => {
+    const r = t.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    t.style.transform = `perspective(900px) rotateX(${(.5 - y) * 6}deg) rotateY(${(x - .5) * 8}deg) translateY(-4px)`;
+    t.style.setProperty('--mx', x * 100 + '%'); t.style.setProperty('--my', y * 100 + '%');
+  });
+  t.addEventListener('pointerleave', () => { t.style.transform = ''; });
+});
+
+// onda al pulsar los botones de descarga
+document.querySelectorAll('.descargar').forEach(b => b.addEventListener('pointerdown', e => {
+  const r = b.getBoundingClientRect(), s = Math.max(r.width, r.height), o = document.createElement('span');
+  o.className = 'onda'; o.style.cssText = `width:${s}px;height:${s}px;left:${e.clientX - r.left - s / 2}px;top:${e.clientY - r.top - s / 2}px`;
+  b.appendChild(o); setTimeout(() => o.remove(), 650);
+}));
+
+// visor de capturas
+const visor = document.getElementById('visor'), grande = visor.querySelector('img');
+const abrir = img => { grande.src = img.src; grande.alt = img.alt; visor.classList.add('abierto'); };
+document.querySelectorAll('.galeria figure').forEach(f => {
+  f.addEventListener('click', () => abrir(f.querySelector('img')));
+  f.addEventListener('keydown', e => { if (e.key === 'Enter') abrir(f.querySelector('img')); });
+});
+visor.addEventListener('click', () => visor.classList.remove('abierto'));
+addEventListener('keydown', e => { if (e.key === 'Escape') visor.classList.remove('abierto'); });
+</script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
@@ -257,7 +593,7 @@ render.setAnimationLoop(() => {
   const a = t * 0.05 + mx * 0.4;
   const r = 24 - scroll * 6;
   camara.position.set(Math.sin(a) * r, 9 + my * 2 + scroll * 4, Math.cos(a) * r);
-  camara.lookAt(-3, 2, 0);
+  camara.lookAt(0, 2.5, 0);
   llamas.forEach((l, i) => { l.intensity = 5 + Math.sin(t * 9 + i * 2) * 0.8 + Math.sin(t * 23 + i) * 0.5; });
   ojos.intensity = Math.max(0, Math.sin(t * 0.4)) ** 8 * 25;      // de vez en cuando, dos ojos rojos
   const p = geo.attributes.position.array;
