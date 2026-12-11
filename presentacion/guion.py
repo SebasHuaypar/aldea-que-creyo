@@ -23,7 +23,7 @@ if __name__ == "__main__":
     for i, (quien, titulo, t, texto) in enumerate(GUION, 1):
         if quien != actual:
             actual = quien
-            filas.append(f'<h2 style="color:{col[quien]}">Parte de {quien}</h2>')
+            filas.append(f'<h2 class="{"salto" if filas else ""}" style="color:{col[quien]}">Parte de {quien}</h2>')
         filas.append(f'<div class="d"><div class="cab"><span class="n" style="background:{col[quien]}">{i}</span>'
                      f'<b>{html.escape(titulo)}</b><span class="t">{t}</span></div><p>{html.escape(texto)}</p></div>')
     doc = f"""<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>
@@ -33,7 +33,8 @@ body {{ font-family:"Segoe UI", Calibri, sans-serif; color:#1a1d24; font-size:12
 .portada small {{ color:#f2c14e; font-weight:700; letter-spacing:.14em; font-size:9pt; }}
 .portada h1 {{ margin:6px 0 2px; color:#f2c14e; font-size:26pt; }}
 .portada div {{ color:#c9ccd6; font-size:11pt; }}
-h2 {{ font-size:15pt; margin:22px 0 10px; }}
+h2 {{ font-size:15pt; margin:22px 0 10px; break-after:avoid; }}
+.salto {{ break-before:page; }}
 .d {{ border:1px solid #e3e5ea; border-radius:12px; padding:14px 18px; margin-bottom:12px; page-break-inside:avoid; }}
 .cab {{ display:flex; align-items:center; gap:10px; margin-bottom:6px; }}
 .n {{ color:#fff; width:24px; height:24px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:800; font-size:10pt; }}
