@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La Aldea Que Creyó — El precio de una mentira</title>
+<meta name="description" content="Videojuego 3D hecho con PyGame y PyOpenGL. Un comerciante inventa una bestia; un detective la desmiente.">
+<style>
+  :root { --fondo:#0e1016; --tarjeta:#1a1e28; --oro:#f2c14e; --rojo:#ff6b5b; --celeste:#73d9ff; --verde:#6fe39a; --gris:#c9ccd6; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html { scroll-behavior:smooth; }
+  body { background:var(--fondo); color:#fff; font-family:"Segoe UI", system-ui, -apple-system, sans-serif; line-height:1.55; }
+  #escena { position:fixed; inset:0; width:100%; height:100%; display:block; z-index:0; }
+  .velo { position:fixed; inset:0; z-index:1; pointer-events:none;
+          background:linear-gradient(90deg, rgba(14,16,22,.85) 0%, rgba(14,16,22,.35) 55%, rgba(14,16,22,0) 100%); }
+  main { position:relative; z-index:2; }
+  .hero { min-height:100vh; display:flex; align-items:center; padding:0 7vw; }
+  .hero .caja { max-width:560px; }
+  .chip { display:inline-block; padding:6px 14px; border-radius:999px; font-size:12px; font-weight:700; letter-spacing:.12em;
+          color:var(--oro); background:rgba(242,193,78,.14); }
+  h1 { font-size:clamp(42px,6vw,76px); line-height:1.02; color:var(--oro); margin:18px 0 10px; font-weight:800;
+       text-shadow:0 4px 30px rgba(0,0,0,.6); }
+  .lema { font-size:22px; font-style:italic; margin-bottom:22px; }
+  .hero p.intro { color:var(--gris); font-size:17px; margin-bottom:30px; }
+  .botones { display:flex; gap:14px; flex-wrap:wrap; align-items:center; }
+  .boton { display:inline-flex; align-items:center; gap:10px; padding:16px 26px; border-radius:14px; font-weight:800;
+           font-size:17px; text-decoration:none; transition:transform .15s, box-shadow .15s; }
+  .boton.principal { background:var(--oro); color:#1a1205; box-shadow:0 10px 30px rgba(242,193,78,.35); }
+  .boton.principal:hover { transform:translateY(-2px); box-shadow:0 14px 40px rgba(242,193,78,.5); }
+  .boton.sec { background:rgba(255,255,255,.08); color:#fff; }
+  .boton.sec:hover { background:rgba(255,255,255,.14); }
+  .nota { font-size:13px; color:var(--gris); margin-top:14px; opacity:.8; }
+  .bajar { position:absolute; bottom:28px; left:50%; transform:translateX(-50%); color:var(--gris); font-size:13px;
+           letter-spacing:.2em; animation:flota 2s ease-in-out infinite; }
+  @keyframes flota { 50% { transform:translate(-50%,6px); } }
+
+  section.bloque { background:rgba(14,16,22,.94); padding:90px 7vw; backdrop-filter:blur(6px); }
+  h2 { font-size:clamp(30px,3.6vw,44px); margin-bottom:12px; }
+  .sub { color:var(--gris); max-width:640px; margin-bottom:40px; }
+  .rejilla { display:grid; gap:24px; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); }
+  .tarjeta { background:var(--tarjeta); border-radius:20px; overflow:hidden; box-shadow:0 12px 30px rgba(0,0,0,.4); }
+  .tarjeta img { width:100%; display:block; aspect-ratio:16/9; object-fit:cover; }
+  .tarjeta .txt { padding:22px 24px 26px; }
+  .tarjeta h3 { font-size:14px; letter-spacing:.14em; margin-bottom:6px; }
+  .tarjeta p { color:var(--gris); }
+  .regla { display:flex; gap:30px; align-items:center; flex-wrap:wrap; background:var(--tarjeta); border-radius:20px; padding:30px 34px; margin-top:28px; }
+  .regla .grande { font-size:56px; font-weight:800; color:var(--rojo); line-height:1; }
+  .pasos { counter-reset:paso; }
+  .paso .num { width:40px; height:40px; border-radius:50%; display:grid; place-items:center; font-weight:800; color:#0e1016; margin-bottom:12px; }
+  .galeria { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); }
+  .galeria img { width:100%; border-radius:16px; display:block; box-shadow:0 10px 26px rgba(0,0,0,.45); }
+  .controles { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
+  .ctl { background:var(--tarjeta); border-radius:14px; padding:14px 18px; display:flex; gap:14px; align-items:center; }
+  kbd { background:rgba(255,255,255,.1); border-radius:8px; padding:4px 10px; font-family:inherit; font-weight:700; color:#ffe1a0; white-space:nowrap; }
+  footer { background:#090a0e; padding:50px 7vw; color:var(--gris); font-size:14px; position:relative; z-index:2; }
+  footer a { color:var(--oro); }
+  .final { text-align:center; }
+  .final .botones { justify-content:center; }
+</style>
+</head>
+<body>
+<canvas id="escena"></canvas>
+<div class="velo"></div>
+
+<main>
+  <header class="hero">
+    <div class="caja">
+      <span class="chip">VIDEOJUEGO 3D · PYGAME + PYOPENGL</span>
+      <h1>La Aldea Que Creyó</h1>
+      <div class="lema">El precio de una mentira</div>
+      <p class="intro">La Bestia no existe. Pero si tres lo dicen, todos la ven. Juega como el comerciante que inventa el
+        monstruo para pagar su deuda, o como el detective que debe desmentirlo antes de que toda la aldea crea.</p>
+      <div class="botones">
+        <a class="boton principal" href="https://github.com/SebasHuaypar/aldea-que-creyo/releases/latest/download/LaAldeaQueCreyo-Windows.zip">
+          ⬇ Descargar para Windows</a>
+        <a class="boton sec" href="https://github.com/SebasHuaypar/aldea-que-creyo">Código en GitHub</a>
+      </div>
+      <p class="nota">ZIP de unos 65 MB · descomprime y abre <b>LaAldeaQueCreyo.exe</b>. No necesitas instalar Python.</p>
+    </div>
+    <div class="bajar">DESLIZA ↓</div>
+  </header>
+
+  <section class="bloque">
+    <h2>Tres personas hacen un tigre</h2>
+    <p class="sub">Un comerciante endeudado inventa una criatura: deja pistas falsas por la aldea y deja que el rumor haga el resto.</p>
+    <div class="rejilla">
+      <div class="tarjeta"><img src="sitio/noche.jpg" alt="El comerciante de noche en la aldea" loading="lazy">
+        <div class="txt"><h3 style="color:var(--rojo)">COMERCIANTE · CREA LA MENTIRA</h3>
+        <p>De noche deja pistas falsas; de día cuenta el chisme y vende amuletos para pagar sus $280 de deuda.</p></div></div>
+      <div class="tarjeta"><img src="sitio/quiz.jpg" alt="El análisis de una pista del detective" loading="lazy">
+        <div class="txt"><h3 style="color:var(--celeste)">DETECTIVE · DESTAPA LA MENTIRA</h3>
+        <p>Encuentra las pistas, interroga a los aldeanos y desmiente las falsas respondiendo un análisis. Tres errores y nadie te escucha.</p></div></div>
+    </div>
+    <div class="regla">
+      <div class="grande">3</div>
+      <div><b>La regla de tres:</b> si 3 aldeanos creen, o se ven 3 tipos de pista distintos, <span style="color:var(--oro)">toda la aldea cree en la Bestia</span>.</div>
+    </div>
+  </section>
+
+  <section class="bloque">
+    <h2>Una ronda: noche, mañana y tarde</h2>
+    <p class="sub">Toda la partida dura unos 5 minutos. El otro rol lo juega la computadora.</p>
+    <div class="rejilla pasos">
+      <div class="tarjeta paso"><div class="txt"><div class="num" style="background:#8a6bff">1</div><h3 style="color:#a990ff">NOCHE</h3>
+        <p>Juntas materiales y pones trampas: huella, ofrenda de huesos, destrozo. Si un chismoso te ve, ponte la máscara.</p></div></div>
+      <div class="tarjeta paso"><div class="txt"><div class="num" style="background:var(--oro)">2</div><h3 style="color:var(--oro)">MAÑANA</h3>
+        <p>Los aldeanos salen a trabajar, encuentran las pistas y el chisme corre de boca en boca.</p></div></div>
+      <div class="tarjeta paso"><div class="txt"><div class="num" style="background:var(--rojo)">3</div><h3 style="color:var(--rojo)">TARDE</h3>
+        <p>Quien cree compra un amuleto. El detective analiza las pistas antes de que caiga la noche final.</p></div></div>
+    </div>
+  </section>
+
+  <section class="bloque">
+    <h2>Capturas</h2>
+    <p class="sub">Todo está dibujado con OpenGL clásico: luces de día y noche, antorchas, niebla y modelos low-poly hechos con scripts de Blender.</p>
+    <div class="galeria">
+      <img src="sitio/fondo.jpg" alt="Vista aérea de la aldea al atardecer" loading="lazy">
+      <img src="sitio/dia.jpg" alt="El detective duerme y piensa en su cuarto" loading="lazy">
+      <img src="sitio/bestia.jpg" alt="Uno de los finales del comerciante" loading="lazy">
+      <img src="sitio/como.jpg" alt="Tarjeta Cómo se juega" loading="lazy">
+      <img src="sitio/final3.jpg" alt="Final: caso resuelto" loading="lazy">
+    </div>
+  </section>
+
+  <section class="bloque">
+    <h2>Controles</h2>
+    <p class="sub">Al empezar, una tarjeta te explica tu rol en tres pasos.</p>
+    <div class="controles">
+      <div class="ctl"><kbd>W A S D</kbd> moverse</div>
+      <div class="ctl"><kbd>Shift</kbd> correr</div>
+      <div class="ctl"><kbd>Ratón</kbd> mirar</div>
+      <div class="ctl"><kbd>E</kbd> recoger · chisme · vender · analizar</div>
+      <div class="ctl"><kbd>Z X V</kbd> trampas (de noche)</div>
+      <div class="ctl"><kbd>1 2 3</kbd> responder el análisis</div>
+      <div class="ctl"><kbd>F1 F3</kbd> cámaras</div>
+      <div class="ctl"><kbd>Esc</kbd> pausa</div>
+    </div>
+  </section>
+
+  <section class="bloque final">
+    <h2>¿Le crees a la aldea?</h2>
+    <p class="sub" style="margin:0 auto 30px">Descarga el juego y descubre qué tan rápido se propaga una mentira.</p>
+    <div class="botones">
+      <a class="boton principal" href="https://github.com/SebasHuaypar/aldea-que-creyo/releases/latest/download/LaAldeaQueCreyo-Windows.zip">⬇ Descargar para Windows</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <b>La Aldea Que Creyó</b> · Computación Gráfica · PC5<br>
+  Sebastián Enrique Huaypar Acurio · Darcy Ortega Sullcaccori ·
+  <a href="https://github.com/SebasHuaypar/aldea-que-creyo">GitHub</a>
+</footer>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { MTLLoader } from 'three/addons/loaders/MTLLoader.js';
+
+// La misma aldea del juego, en pequeño: sus modelos .obj, de noche, con antorchas y luciérnagas.
+const lienzo = document.getElementById('escena');
+const render = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true });
+render.setPixelRatio(Math.min(devicePixelRatio, 2));
+const escena = new THREE.Scene();
+escena.background = new THREE.Color(0x0b0d1a);
+escena.fog = new THREE.Fog(0x0b0d1a, 22, 60);
+const camara = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
+
+escena.add(new THREE.HemisphereLight(0x5060a0, 0x20180f, 0.9));
+const luna = new THREE.DirectionalLight(0x9fb4ff, 0.9);
+luna.position.set(-10, 20, -8);
+escena.add(luna);
+
+const suelo = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshLambertMaterial({ color: 0x2c4a22 }));
+suelo.rotation.x = -Math.PI / 2;
+escena.add(suelo);
+const plaza = new THREE.Mesh(new THREE.CircleGeometry(7, 40), new THREE.MeshLambertMaterial({ color: 0x6b4e3a }));
+plaza.rotation.x = -Math.PI / 2; plaza.position.y = 0.02;
+escena.add(plaza);
+
+const cache = {};
+function cargar(nombre) {
+  if (!cache[nombre]) cache[nombre] = new Promise(ok => {
+    new MTLLoader().setPath('sitio/modelos/').load(nombre + '.mtl', mats => {
+      mats.preload();
+      for (const m of Object.values(mats.materials)) if (m.map) { m.map.magFilter = THREE.NearestFilter; m.map.colorSpace = THREE.SRGBColorSpace; }
+      new OBJLoader().setMaterials(mats).setPath('sitio/modelos/').load(nombre + '.obj', ok, undefined, () => ok(null));
+    }, undefined, () => ok(null));
+  });
+  return cache[nombre];
+}
+async function poner(nombre, x, z, alto, giro = 0) {
+  const base = await cargar(nombre);
+  if (!base) return null;
+  const o = base.clone();
+  const caja = new THREE.Box3().setFromObject(o);
+  const t = caja.getSize(new THREE.Vector3());
+  const k = alto / (t.y || 1);
+  o.scale.setScalar(k);
+  o.position.set(x, -caja.min.y * k, z);
+  o.rotation.y = giro;
+  escena.add(o);
+  return o;
+}
+
+const llamas = [];
+function antorcha(x, z) {
+  poner('antorcha', x, z, 2.2);
+  const luz = new THREE.PointLight(0xffa040, 6, 9, 1.6);
+  luz.position.set(x, 2.3, z);
+  escena.add(luz);
+  llamas.push(luz);
+}
+
+const casas = ['casa_a', 'casa_b', 'casa_piedra', 'casa_a', 'casa_b'];
+casas.forEach((c, i) => {
+  const a = -Math.PI * 0.85 + i * (Math.PI * 1.7 / (casas.length - 1)) + Math.PI;
+  poner(c, Math.cos(a) * 12, Math.sin(a) * 12, 5.2, -a - Math.PI / 2);
+});
+poner('pozo', 0, 0, 2.6);
+for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; antorcha(Math.cos(a) * 6.5, Math.sin(a) * 6.5); }
+poner('carreta', 5, 5.5, 1.8, 0.6);
+poner('barril', -4.6, 4.2, 1.0);
+poner('barril', -5.3, 3.4, 1.0);
+poner('encapuchado', 2.4, 2.2, 1.9, -2.3);
+for (let i = 0; i < 46; i++) {
+  const a = Math.random() * Math.PI * 2, r = 19 + Math.random() * 16;
+  poner(Math.random() < 0.8 ? 'abeto' : 'manzano', Math.cos(a) * r, Math.sin(a) * r, 5 + Math.random() * 4, Math.random() * 6);
+}
+// La Bestia, a lo lejos entre los árboles: apenas se adivina
+let bestia = null;
+poner('bestia', -2, -26, 7, 0.3).then(o => { bestia = o; });
+const ojos = new THREE.PointLight(0xff2a1a, 0, 8, 2);
+ojos.position.set(-2, 6, -24.5);
+escena.add(ojos);
+
+// luciérnagas
+const n = 160, pos = new Float32Array(n * 3);
+for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = 3 + Math.random() * 22; pos.set([Math.cos(a) * r, 0.5 + Math.random() * 4, Math.sin(a) * r], i * 3); }
+const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+const bichos = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffe27a, size: 0.14, transparent: true, opacity: 0.85 }));
+escena.add(bichos);
+
+let mx = 0, my = 0;
+addEventListener('pointermove', e => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; });
+function tam() { render.setSize(innerWidth, innerHeight, false); camara.aspect = innerWidth / innerHeight; camara.updateProjectionMatrix(); }
+addEventListener('resize', tam); tam();
+
+const reloj = new THREE.Clock();
+render.setAnimationLoop(() => {
+  const t = reloj.getElapsedTime();
+  const scroll = Math.min(1, scrollY / innerHeight);
+  const a = t * 0.05 + mx * 0.4;
+  const r = 24 - scroll * 6;
+  camara.position.set(Math.sin(a) * r, 9 + my * 2 + scroll * 4, Math.cos(a) * r);
+  camara.lookAt(-3, 2, 0);
+  llamas.forEach((l, i) => { l.intensity = 5 + Math.sin(t * 9 + i * 2) * 0.8 + Math.sin(t * 23 + i) * 0.5; });
+  ojos.intensity = Math.max(0, Math.sin(t * 0.4)) ** 8 * 25;      // de vez en cuando, dos ojos rojos
+  const p = geo.attributes.position.array;
+  for (let i = 0; i < n; i++) p[i * 3 + 1] += Math.sin(t * 2 + i) * 0.004;
+  geo.attributes.position.needsUpdate = true;
+  render.render(escena, camara);
+});
+</script>
+</body>
+</html>
