@@ -20,7 +20,7 @@ Banderas útiles para pruebas: `--calidad baja|media|alta`, `--rol 1|2`, `--cama
 
 Un comerciante endeudado inventa una criatura, **la Bestia**, que no existe. Fabrica pistas falsas; si 3 aldeanos se convencen (o ven 3 tipos de pista), la aldea entera cree, y él les vende amuletos. Un detective intenta desmentir las pistas antes de la noche final.
 
-Cada ronda (2 en total, 150 s: noche 54 s, mañana 30 s, tarde 30 s, anochecer 36 s; la partida dura 5 minutos) empieza **de noche** y tiene cuatro fases; la caja de objetivo (arriba al centro) te dice qué hacer con una flecha y la distancia:
+Cada ronda (2 en total, 110 s: noche 40 s, mañana 22 s, tarde 22 s, anochecer 26 s; con la intro y el final, la partida completa dura 5 minutos) empieza **de noche** y tiene cuatro fases; la caja de objetivo (arriba al centro) te dice qué hacer con una flecha y la distancia:
 
 1. **Noche:** los aldeanos duermen dentro de sus casas. Es el único momento en que el comerciante puede dejar pistas falsas, porque nadie lo ve.
 2. **Mañana:** los aldeanos salen de sus casas por los caminos hacia sus trabajos (aserradero, cantera, campo, lago) y descubren las pistas que dejaste. El comerciante recoge insumos y **cuenta el chisme**.

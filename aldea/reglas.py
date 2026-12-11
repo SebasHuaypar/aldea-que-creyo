@@ -33,9 +33,10 @@ PERSONALIDADES = {   # umbral = cuántas pistas distintas hacen falta para conve
     "bromista": dict(umbral=99, contagia=1.0, compra=False, texto="Bromista: no cree, pero lo propaga"),
     "normal": dict(umbral=2, contagia=0.6, compra=True, texto="Aldeano: se convence con 2 pistas"),
 }
-# La partida dura 5 minutos: 2 rondas de 150 s. Cada ronda empieza de noche:
-# noche 54 s · mañana 30 s · tarde 30 s · anochecer 36 s (FASES va en fracciones de la ronda).
-RONDA_SEG = 150.0
+# La partida completa dura 5 minutos: intro (~20 s) + 2 rondas de 110 s + remate y película del final (hasta ~55 s).
+# Cada ronda empieza de noche: noche 40 s · mañana 22 s · tarde 22 s · anochecer 26 s (FASES va en fracciones).
+# Antes eran 2 rondas de 150 s: 5 minutos solo de juego, sin contar la intro ni el final.
+RONDA_SEG = 110.0
 FASES = ((0.0, 0.36, "noche"), (0.36, 0.56, "manana"), (0.56, 0.76, "regreso"), (0.76, 1.01, "plaza"))
 # Configuración anterior, por si acaso: 3 rondas de 100 s (noche 26 s · mañana 30 s · tarde 20 s · anochecer 24 s).
 # Para volver basta con estas tres líneas (la luz del amanecer, el suceso y las narraciones se acomodan solos):

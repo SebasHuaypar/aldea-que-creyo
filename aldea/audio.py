@@ -34,9 +34,9 @@ MAX_VOCES_ALDEANOS = 2  # cuántos aldeanos pueden hablar a la vez (el resto sol
 # ------------------------------------------------------------------ qué sonidos usa el juego
 MUSICA = [   # (archivo, cuándo suena, estilo para pedirla)
     ("menu", "Menú e introducción de cada rol", "misterioso y tranquilo"),
-    ("manana", "Mañana: los aldeanos trabajan fuera (30 s por ronda)", "folk ligero y cálido, ritmo calmado"),
-    ("tarde", "Tarde: vuelven por los caminos (30 s por ronda)", "sube la tensión, ritmo medio"),
-    ("noche", "Anochecer en la plaza y la noche (36 s + 54 s seguidos)", "oscuro, tensión creciente"),
+    ("manana", "Mañana: los aldeanos trabajan fuera (22 s por ronda)", "folk ligero y cálido, ritmo calmado"),
+    ("tarde", "Tarde: vuelven por los caminos (22 s por ronda)", "sube la tensión, ritmo medio"),
+    ("noche", "Anochecer en la plaza y la noche (26 s + 40 s seguidos)", "oscuro, tensión creciente"),
     ("final_comerciante_gana", "Final: la Bestia sobre la muralla y se descubre el engaño", "revelación y caos"),
     ("final_comerciante_pierde", "Final: el acreedor encapuchado se lo lleva todo", "grave, amenazante"),
     ("final_detective_gana", "Final: caso resuelto", "triunfo sobrio"),
