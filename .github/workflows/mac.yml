@@ -30,6 +30,11 @@ jobs:
             --osx-bundle-identifier pe.compgrafica.aldea \
             --add-data "assets:assets" --collect-submodules OpenGL main.py
           python -c "import aldea, pygame, OpenGL.GL; print('imports ok')"
+      - name: Firmar (firma local, sin cuenta de Apple)
+        run: |
+          xattr -cr "dist/La Aldea Que Creyo.app"
+          codesign --force --deep --sign - "dist/La Aldea Que Creyo.app"
+          codesign --verify --deep --strict "dist/La Aldea Que Creyo.app" && echo firma ok
       - name: Comprimir
         run: cd dist && ditto -c -k --sequesterRsrc --keepParent "La Aldea Que Creyo.app" "../${{ matrix.zip }}"
       - name: Subir a la Release
