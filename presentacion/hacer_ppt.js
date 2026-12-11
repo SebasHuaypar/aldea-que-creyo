@@ -5,6 +5,8 @@ const IMG = n => path.join(__dirname, 'img', n);
 const THEME = { name: 'Aldea', headFontFace: 'Calibri', bodyFontFace: 'Calibri',
   colors: { dk1: '0E1016', lt1: 'FFFFFF', dk2: '1A1E28', lt2: 'C9CCD6', accent1: 'F2C14E', accent2: 'FF6B5B',
             accent3: '73D9FF', accent4: '6FE39A', accent5: '8A6BFF', accent6: 'B07A3C', hlink: 'F2C14E', folHlink: 'C9CCD6' } };
+const NOTAS = require('./notas.json');
+let nota = 0;
 const pres = new pptxgen();
 pres.layout = 'LAYOUT_16x9';
 pres.theme = { headFontFace: 'Calibri', bodyFontFace: 'Calibri' };
@@ -37,7 +39,7 @@ s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 7.25, y: 1.6, w: 1.85, h: 1.85, r
 s.addImage({ path: IMG('qr.png'), x: 7.32, y: 1.67, w: 1.71, h: 1.71, altText: 'Código QR a la página del juego' });
 T(s, 'Pruébalo ahora', { x: 6.95, y: 3.6, w: 2.45, h: 0.3, fontSize: 14, bold: true, color: 'F2C14E', align: 'center' });
 T(s, 'sebashuaypar.github.io/aldea-que-creyo', { x: 6.95, y: 3.9, w: 2.45, h: 0.25, fontSize: 9, color: 'C9CCD6', align: 'center' });
-s.addNotes('Buenas tardes. Somos Sebastián Huaypar y Darcy Ortega, y les presentamos La Aldea Que Creyó: un videojuego en 3D hecho con PyGame y PyOpenGL.');
+s.addNotes(NOTAS[nota++]);
 
 // 2 Tigre
 s = pres.addSlide({ masterName: 'TITULO_SOLO', sectionTitle: 'Sebastián' });
@@ -50,7 +52,7 @@ T(s, '3 aldeanos creen  o  3 tipos de pista', { x: 0.75, y: 3.9, w: 3.9, h: 0.35
 T(s, '→ toda la aldea cree en la Bestia', { x: 0.75, y: 4.35, w: 3.9, h: 0.35, fontSize: 15, color: 'F2C14E' });
 foto(s, 'bestia.png', 5.2, 1.25, 4.3, 2.42, 'El comerciante en uno de los finales');
 T(s, 'Uno de los finales: hasta el comerciante duda.', { x: 5.2, y: 3.8, w: 4.3, h: 0.3, fontSize: 11, italic: true, color: 'C9CCD6' });
-s.addNotes('Nuestra frase es «Tres personas hacen un tigre», y es la regla central del juego. Un comerciante endeudado inventa una criatura que no existe: la Bestia. (Señalar la regla) Si tres aldeanos creen en ella, o se ven tres tipos de pista distintos, toda la aldea cree.');
+s.addNotes(NOTAS[nota++]);
 
 // 3 Roles
 s = pres.addSlide({ masterName: 'TITULO_SOLO', sectionTitle: 'Sebastián' });
@@ -65,7 +67,7 @@ s.addText('Dos roles, una misma mentira', { placeholder: 'title' });
   T(s, txt, { x: x + 0.2, y: 4.15, w: 4.0, h: 0.8, fontSize: 14, color: 'C9CCD6' });
 });
 T(s, 'Se elige un rol en el menú; el otro lo juega la computadora.', { x: 0.5, y: 5.15, w: 8, h: 0.3, fontSize: 11, italic: true, color: 'C9CCD6' });
-s.addNotes('Se juega con dos roles. El comerciante crea la mentira: de noche deja pistas falsas, y de día cuenta el chisme y vende amuletos para pagar su deuda. El detective la destapa: encuentra las pistas, interroga a los aldeanos y desmiente las falsas. El otro rol lo juega la computadora.');
+s.addNotes(NOTAS[nota++]);
 
 // 4 Ronda
 pres.addSection({ title: 'Darcy' });
@@ -84,7 +86,7 @@ s.addText('Una ronda: noche, mañana y tarde', { placeholder: 'title' });
   T(s, txt, { x: x + 0.15, y: 3.55, w: 2.55, h: 1.3, fontSize: 14, color: 'C9CCD6' });
 });
 T(s, 'Toda la partida dura unos 5 minutos, con la intro y el final.', { x: 0.5, y: 4.8, w: 8, h: 0.3, fontSize: 11, italic: true, color: 'C9CCD6' });
-s.addNotes('Cada ronda tiene tres momentos. De noche el comerciante junta materiales y pone trampas; si un chismoso lo ve, se pone la máscara. En la mañana los aldeanos salen a trabajar, encuentran las pistas y el chisme corre. En la tarde quien cree compra un amuleto, y el detective analiza las pistas. Toda la partida dura unos cinco minutos.');
+s.addNotes(NOTAS[nota++]);
 
 // 5 Victoria y derrota
 s = pres.addSlide({ masterName: 'TITULO_SOLO', sectionTitle: 'Darcy' });
@@ -103,7 +105,7 @@ filas.forEach((f, r) => f.forEach((t, c) => {
 T(s, 'Al comerciante le baja la credibilidad si un chismoso lo reconoce de noche o si le desmienten una pista.', { x: 0.5, y: 4.4, w: 4.5, h: 0.6, fontSize: 12, italic: true, color: 'C9CCD6' });
 foto(s, 'final3.png', 5.3, 1.2, 4.2, 2.36, 'Final: caso resuelto');
 T(s, 'Cada rol tiene finales animados y narrados.', { x: 5.3, y: 3.7, w: 4.2, h: 0.3, fontSize: 11, italic: true, color: 'C9CCD6' });
-s.addNotes('El comerciante gana si paga su deuda de 280 dólares antes de la noche final; pierde si se acaba el tiempo o se queda sin credibilidad. El detective gana si desmiente tres pistas falsas antes de la noche final; pierde si se acaba el tiempo o si falla tres análisis. La credibilidad del comerciante baja si un chismoso lo reconoce de noche o si le desmienten una pista.');
+s.addNotes(NOTAS[nota++]);
 
 // 6 Pensado para todos
 s = pres.addSlide({ masterName: 'TITULO_SOLO', sectionTitle: 'Darcy' });
@@ -119,6 +121,6 @@ T(s, 'Al empezar, una tarjeta explica el rol en 3 pasos.', { x: 0.5, y: 4.2, w: 
   T(s, a, { x: 6.5, y: y + 0.1, w: 2.9, h: 0.3, fontSize: 14, bold: true });
   T(s, b, { x: 6.5, y: y + 0.42, w: 2.9, h: 0.28, fontSize: 12, color: 'C9CCD6' });
 });
-s.addNotes('Lo pensamos para que cualquiera lo entienda. Al empezar, una tarjeta explica el rol en tres pasos. Siempre hay un objetivo en una línea, con flecha y distancia. El análisis del detective se responde con clic. Los momentos clave se notan: ¡CREE!, ¡FALSA!, ¡VENDIDO!. Y cada rol tiene su intro narrada y tres niveles de dificultad.');
+s.addNotes(NOTAS[nota++]);
 
 pres.writeFile({ fileName: path.join(__dirname, 'La_Aldea_Que_Creyo.pptx') }).then(f => applyTheme(f, THEME)).then(() => console.log('ok'));
